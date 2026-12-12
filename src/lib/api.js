@@ -42,6 +42,14 @@ export async function getJobs() {
   return payload.jobs;
 }
 
+export async function getManagedJobs() {
+  const payload = await request("/jobs/manage");
+  if (!Array.isArray(payload?.jobs)) {
+    throw new Error("API response did not contain managed jobs.");
+  }
+  return payload.jobs;
+}
+
 export async function getJob(slug) {
   const payload = await request(`/jobs/${encodeURIComponent(slug)}`);
   if (!payload?.job) {

@@ -25,7 +25,7 @@ Restart the Vite process after changing frontend environment variables; Vite sub
 
 ## Social sign-in providers
 
-The login page starts Google, LinkedIn (OIDC), and Microsoft (Azure) OAuth through Supabase Auth. In the Supabase dashboard, enable each provider under **Authentication → Sign In / Providers** and enter its provider-issued client ID and secret there. Do not put OAuth client secrets in either `.env` file.
+The login page opens Google, LinkedIn (OIDC), and Microsoft (Azure) OAuth through Supabase Auth in a popup window. Allow popups for the app's origin. In the Supabase dashboard, enable each provider under **Authentication → Sign In / Providers** and enter its provider-issued client ID and secret there. Do not put OAuth client secrets in either `.env` file.
 
 Register the Supabase callback URL shown on the provider settings page with each OAuth provider. It usually has the form `https://<project-ref>.supabase.co/auth/v1/callback`. Also add the app redirects `http://localhost:5173/login` and your production `/login` URL to **Authentication → URL Configuration → Redirect URLs**. Microsoft sign-in requests the required `email` scope.
 
@@ -36,6 +36,7 @@ Provider setup guides: [Google](https://supabase.com/docs/guides/auth/social-sig
 - `GET /api/health` — database connectivity check
 - `GET /api/jobs` — active, unexpired jobs; supports `q`, `location`, `contract_type`, `limit`, and `offset`
 - `GET /api/jobs/:slug` — active job details
+- `GET /api/jobs/manage` — authenticated employer/admin listings (employers see only their own; administrators see all; maximum 100)
 - `GET /api/auth/me` — current Supabase user and application role
 - `POST /api/jobs` — authenticated employer/admin; employer submissions default to draft
 - `PATCH /api/jobs/:slug` and `DELETE /api/jobs/:slug` — authenticated owner of a draft job or administrator

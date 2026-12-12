@@ -91,6 +91,17 @@ router.get("/", async (req, res) => {
   return res.json({ jobs: rows, pagination: { limit, offset } });
 });
 
+router.get("/manage", authenticate, requireRole("employer", "admin"), async (req, res) => {
+  const isAdmin = req.auth.role === "admin";
+  const { rows } = await pool.query(
+    `SELECT ${responseColumns.join(", ")} FROM public.jobs
+     ${isAdmin ? "" : "WHERE created_by = $1"}
+     ORDER BY created_at DESC LIMIT 100`,
+    isAdmin ? [] : [req.auth.id],
+  );
+  return res.json({ jobs: rows });
+});
+
 router.get("/:slug", async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${responseColumns.join(", ")} FROM public.jobs

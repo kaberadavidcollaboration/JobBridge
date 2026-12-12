@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { getCurrentUser, getJob, getJobs } from "./lib/api.js";
+import { createJob, deleteJob, getCurrentUser, getJob, getJobs, getManagedJobs, updateJob } from "./lib/api.js";
 import { isSupabaseConfigured, signInWithEmail, signInWithProvider, supabase } from "./lib/supabase.js";
 
 const locations = ["All Rwanda", "Kigali", "Field / Districts", "Remote"];
@@ -51,6 +51,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
           <NavLink to="/jobs" title="Jobs" onClick={onMobileClose}><MenuIcon name="jobs" /><span className="sidebar-label">Jobs</span></NavLink>
           <NavLink to="/graduate-jobs" title="Graduate Jobs" onClick={onMobileClose}><MenuIcon name="graduate" /><span className="sidebar-label">Graduate Jobs</span></NavLink>
           <NavLink to="/saved" title="Saved Jobs" onClick={onMobileClose}><MenuIcon name="saved" /><span className="sidebar-label">Saved Jobs</span></NavLink>
+          <NavLink to="/dashboard" title="Dashboard" onClick={onMobileClose}><MenuIcon name="jobs" /><span className="sidebar-label">Dashboard</span></NavLink>
           <NavLink to="/sources" title="How it works" onClick={onMobileClose}><MenuIcon name="sources" /><span className="sidebar-label">How it works</span></NavLink>
         </nav>
         <div className="sidebar-promo">
@@ -438,6 +439,8 @@ function LoginPage() {
   const [authNotice, setAuthNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingProvider, setPendingProvider] = useState("");
+  const authPopupRef = useRef(null);
+  const popupWatchRef = useRef(null);
   const providers = [
     {
       id: "google",
@@ -456,9 +459,81 @@ function LoginPage() {
     },
   ];
 
+  const clearPopupWatch = () => {
+    if (popupWatchRef.current) {
+      window.clearTimeout(popupWatchRef.current);
+      popupWatchRef.current = null;
+    }
+  };
+
+  const closeAuthPopup = () => {
+    clearPopupWatch();
+    if (authPopupRef.current && !authPopupRef.current.closed) authPopupRef.current.close();
+    authPopupRef.current = null;
+  };
+
+  const watchAuthPopup = () => {
+    const popup = authPopupRef.current;
+    if (!popup) return;
+    if (popup.closed) {
+      authPopupRef.current = null;
+      popupWatchRef.current = null;
+      setPendingProvider("");
+      getCurrentUser()
+        .then((user) => setAuthNotice(`Signed in as ${user.email} (${user.role}).`))
+        .catch(() => setAuthNotice("The sign-in popup was closed before authentication completed."));
+      return;
+    }
+    popupWatchRef.current = window.setTimeout(watchAuthPopup, 500);
+  };
+
   useEffect(() => {
     let active = true;
+    const isPopup = Boolean(window.opener && window.opener !== window);
+    const callbackError = new URLSearchParams(window.location.search).get("error_description")
+      || new URLSearchParams(window.location.search).get("error");
+
+    if (callbackError) {
+      if (isPopup) {
+        window.opener.postMessage({ type: "jobbridge-oauth-error", message: callbackError }, window.location.origin);
+        window.close();
+      } else {
+        setAuthNotice(`Sign-in failed: ${callbackError}`);
+      }
+      return undefined;
+    }
     if (!supabase) return undefined;
+
+    const finishPopupSignIn = () => {
+      if (!active) return;
+      closeAuthPopup();
+      setPendingProvider("");
+      getCurrentUser()
+        .then((user) => {
+          if (active) setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+        })
+        .catch((error) => {
+          if (active) setAuthNotice(`Sign-in completed, but the API access check failed: ${error.message}`);
+        });
+    };
+
+    const handlePopupMessage = (event) => {
+      if (event.origin !== window.location.origin || event.source !== authPopupRef.current) return;
+      if (event.data?.type === "jobbridge-oauth-success") {
+        finishPopupSignIn();
+      } else if (event.data?.type === "jobbridge-oauth-error") {
+        closeAuthPopup();
+        setPendingProvider("");
+        setAuthNotice(`Sign-in failed: ${event.data.message}`);
+      }
+    };
+    window.addEventListener("message", handlePopupMessage);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session && authPopupRef.current && !isPopup) {
+        window.setTimeout(finishPopupSignIn, 0);
+      }
+    });
 
     supabase.auth.getSession()
       .then(async ({ data, error }) => {
@@ -466,14 +541,29 @@ function LoginPage() {
         if (error) throw error;
         if (!data.session) return;
         const user = await getCurrentUser();
-        if (active) setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+        if (!active) return;
+        if (isPopup) {
+          window.opener.postMessage({ type: "jobbridge-oauth-success" }, window.location.origin);
+          window.close();
+        } else {
+          setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+        }
       })
       .catch((error) => {
-        if (active) setAuthNotice(`Sign-in session check failed: ${error.message}`);
+        if (!active) return;
+        if (isPopup) {
+          window.opener.postMessage({ type: "jobbridge-oauth-error", message: error.message }, window.location.origin);
+          window.close();
+        } else {
+          setAuthNotice(`Sign-in session check failed: ${error.message}`);
+        }
       });
 
     return () => {
       active = false;
+      window.removeEventListener("message", handlePopupMessage);
+      subscription.unsubscribe();
+      closeAuthPopup();
     };
   }, []);
 
@@ -483,11 +573,28 @@ function LoginPage() {
       return;
     }
 
+    const popup = window.open("about:blank", "jobbridge-oauth", "popup,width=520,height=680,resizable,scrollbars");
+    if (!popup) {
+      setAuthNotice("Your browser blocked the sign-in popup. Allow popups for this site, then try again.");
+      return;
+    }
+
+    authPopupRef.current = popup;
+    popupWatchRef.current = window.setTimeout(watchAuthPopup, 500);
     setPendingProvider(provider.id);
     setAuthNotice("");
     try {
-      await signInWithProvider(provider.id);
+      const authorizationUrl = await signInWithProvider(provider.id);
+      if (popup.closed) {
+        closeAuthPopup();
+        setPendingProvider("");
+        setAuthNotice("The sign-in popup was closed before authentication completed.");
+        return;
+      }
+      popup.location.href = authorizationUrl;
+      popup.focus();
     } catch (error) {
+      closeAuthPopup();
       setAuthNotice(`${provider.name} sign-in could not be started: ${error.message}`);
       setPendingProvider("");
     }
@@ -510,7 +617,7 @@ function LoginPage() {
               onClick={() => handleProviderSignIn(provider)}
             >
               <img src={provider.logo} alt="" />
-              <span>{pendingProvider === provider.id ? "Redirecting…" : `Continue with ${provider.name}`}</span>
+              <span>{pendingProvider === provider.id ? "Opening sign-in…" : `Continue with ${provider.name}`}</span>
             </button>
           ))}
         </div>
@@ -589,6 +696,314 @@ function SavedPage({ jobs, loading, jobsError }) {
   );
 }
 
+const emptyJobForm = {
+  title: "",
+  organization: "",
+  location: "",
+  location_type: "Kigali",
+  contract_type: "",
+  category: "",
+  summary: "",
+  official_apply_url: "",
+  source_name: "Employer submission",
+  source_url: "",
+  deadline_at: "",
+  responsibilities: "",
+  qualifications: "",
+  status: "draft",
+};
+
+function jobToForm(job) {
+  return {
+    ...emptyJobForm,
+    ...job,
+    deadline_at: job.deadline_at ? job.deadline_at.slice(0, 10) : "",
+    responsibilities: (job.responsibilities || []).join("\n"),
+    qualifications: (job.qualifications || []).join("\n"),
+  };
+}
+
+function CandidateDashboard({ user, jobs, jobsLoading, jobsError }) {
+  const [savedSlugs, setSavedSlugs] = useState(getSavedJobs);
+  useEffect(() => {
+    const syncSavedJobs = () => setSavedSlugs(getSavedJobs());
+    window.addEventListener("jobbridge-saved-change", syncSavedJobs);
+    return () => window.removeEventListener("jobbridge-saved-change", syncSavedJobs);
+  }, []);
+
+  const savedJobs = jobs.filter((job) => savedSlugs.includes(job.slug));
+  return (
+    <main className="dashboard-shell">
+      <div className="dashboard-heading">
+        <div>
+          <p className="eyebrow-small">CANDIDATE DASHBOARD</p>
+          <h1>Welcome to JobBridge</h1>
+          <p className="dashboard-copy">Your account and saved opportunities in one place.</p>
+        </div>
+      </div>
+      <section className="dashboard-stats" aria-label="Dashboard overview">
+        <article className="dashboard-stat"><span>Saved opportunities</span><strong>{savedSlugs.length}</strong><Link to="/saved">View saved jobs</Link></article>
+        <article className="dashboard-stat"><span>Openings loaded</span><strong>{jobsLoading ? "…" : jobs.length}</strong><Link to="/jobs">Browse opportunities</Link></article>
+        <article className="dashboard-stat"><span>Account type</span><strong>Candidate</strong><span className="dashboard-stat-detail">{user.email}</span></article>
+      </section>
+      <section className="dashboard-panel" aria-labelledby="candidate-saved-title">
+        <div className="dashboard-list-heading">
+          <h2 id="candidate-saved-title">Saved opportunities</h2>
+          <Link className="text-link" to="/saved">Manage saved jobs</Link>
+        </div>
+        {jobsLoading ? (
+          <p className="api-message" role="status">Loading saved opportunities…</p>
+        ) : jobsError ? (
+          <p className="api-message" role="alert">Could not load saved opportunities: {jobsError}</p>
+        ) : savedJobs.length ? (
+          <div className="saved-grid">
+            {savedJobs.slice(0, 4).map((job) => <JobCard key={job.id} job={job} />)}
+          </div>
+        ) : (
+          <div className="empty-state dashboard-empty">
+            <h3>No saved opportunities yet</h3>
+            <p>Save an opening to keep it handy here.</p>
+            <Link className="button button-primary dashboard-button" to="/jobs">Browse jobs</Link>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", requiredRole }) {
+  const [user, setUser] = useState(null);
+  const [managedJobs, setManagedJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
+  const [form, setForm] = useState(emptyJobForm);
+  const [editingSlug, setEditingSlug] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
+  const isAdmin = user?.role === "admin";
+
+  useEffect(() => {
+    let active = true;
+    async function loadDashboard() {
+      try {
+        if (!isSupabaseConfigured) {
+          throw new Error("Supabase sign-in is not configured for this application.");
+        }
+        const currentUser = await getCurrentUser();
+        if (!active) return;
+        setUser(currentUser);
+        if (currentUser.role === "admin" || currentUser.role === "employer") {
+          const jobs = await getManagedJobs();
+          if (active) setManagedJobs(jobs);
+        }
+      } catch (error) {
+        if (active) setDashboardError(error.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadDashboard();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateForm = (event) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const resetForm = () => {
+    setForm(emptyJobForm);
+    setEditingSlug("");
+    setFormError("");
+    setNotice("");
+  };
+
+  const handleSave = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setFormError("");
+    setNotice("");
+    const payload = {
+      title: form.title,
+      organization: form.organization,
+      location: form.location,
+      location_type: form.location_type,
+      contract_type: form.contract_type,
+      category: form.category,
+      summary: form.summary,
+      official_apply_url: form.official_apply_url,
+      source_name: form.source_name.trim() || "Employer submission",
+      source_url: form.source_url.trim() || null,
+      deadline_at: form.deadline_at || null,
+      responsibilities: form.responsibilities.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+      qualifications: form.qualifications.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+      ...(isAdmin ? { status: form.status } : {}),
+    };
+
+    try {
+      const { job } = editingSlug
+        ? await updateJob(editingSlug, payload)
+        : await createJob(payload);
+      setManagedJobs((current) => editingSlug
+        ? current.map((item) => item.slug === job.slug ? job : item)
+        : [job, ...current]);
+      setNotice(editingSlug ? "Job listing updated." : "Job listing created.");
+      setForm(emptyJobForm);
+      setEditingSlug("");
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (job) => {
+    if (!window.confirm(`Delete "${job.title}"? This cannot be undone.`)) return;
+    setNotice("");
+    setDashboardError("");
+    try {
+      await deleteJob(job.slug);
+      setManagedJobs((current) => current.filter((item) => item.slug !== job.slug));
+      if (editingSlug === job.slug) resetForm();
+      setNotice("Job listing deleted.");
+    } catch (error) {
+      setDashboardError(error.message);
+    }
+  };
+
+  if (loading) {
+    return <main className="dashboard-shell"><p className="api-message" role="status">Loading your dashboard…</p></main>;
+  }
+  if (dashboardError && !user) {
+    return (
+      <main className="dashboard-shell">
+        <p className="eyebrow-small">ACCOUNT REQUIRED</p>
+        <h1>Sign in to continue</h1>
+        <p className="dashboard-copy">{dashboardError}</p>
+        <Link className="button button-primary dashboard-button" to="/login">Go to sign in</Link>
+      </main>
+    );
+  }
+  if (requiredRole && user?.role !== requiredRole) {
+    return (
+      <main className="dashboard-shell">
+        <p className="eyebrow-small">ROLE-BASED ACCESS</p>
+        <h1>Dashboard access unavailable</h1>
+        <p className="dashboard-copy">This page is restricted to {requiredRole} accounts. Your current role is {user?.role || "not assigned"}.</p>
+        <Link className="text-link" to="/dashboard">Go to your dashboard</Link>
+      </main>
+    );
+  }
+  if (user?.role === "candidate") {
+    return <CandidateDashboard user={user} jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} />;
+  }
+  if (!user || !["admin", "employer"].includes(user.role)) {
+    return (
+      <main className="dashboard-shell">
+        <p className="eyebrow-small">ROLE-BASED ACCESS</p>
+        <h1>Dashboard access unavailable</h1>
+        <p className="dashboard-copy">This dashboard is for approved employers and administrators. Your current role is {user?.role || "not assigned"}.</p>
+        <Link className="text-link" to="/">Browse opportunities</Link>
+      </main>
+    );
+  }
+
+  const canEditJob = (job) => isAdmin || job.status === "draft";
+  const jobStats = [
+    { label: "Listings shown", value: managedJobs.length },
+    { label: "Active", value: managedJobs.filter((job) => job.status === "active").length },
+    { label: "Drafts", value: managedJobs.filter((job) => job.status === "draft").length },
+    { label: "Closed", value: managedJobs.filter((job) => job.status === "closed").length },
+  ];
+  return (
+    <main className="dashboard-shell">
+      <div className="dashboard-heading">
+        <div>
+          <p className="eyebrow-small">{isAdmin ? "ADMINISTRATION" : "EMPLOYER PORTAL"}</p>
+          <h1>{isAdmin ? "Job management" : "Your job listings"}</h1>
+          <p className="dashboard-copy">Signed in as {user.email} · {user.role}</p>
+        </div>
+      </div>
+      {dashboardError && <p className="dashboard-message dashboard-message-error" role="alert">{dashboardError}</p>}
+      {notice && <p className="dashboard-message" role="status">{notice}</p>}
+
+      {isAdmin && (
+        <section className="dashboard-stats" aria-label="Job listing overview">
+          {jobStats.map((stat) => <article className="dashboard-stat" key={stat.label}><span>{stat.label}</span><strong>{stat.value}</strong></article>)}
+        </section>
+      )}
+
+      <section className="dashboard-panel" aria-labelledby="job-form-title">
+        <h2 id="job-form-title">{editingSlug ? "Edit job listing" : "Create a job listing"}</h2>
+        <form className="dashboard-form" onSubmit={handleSave}>
+          <label>Job title<input name="title" value={form.title} onChange={updateForm} maxLength="180" required /></label>
+          <label>Organization<input name="organization" value={form.organization} onChange={updateForm} maxLength="180" required /></label>
+          <label>Location<input name="location" value={form.location} onChange={updateForm} maxLength="180" required /></label>
+          <label>Location type<input name="location_type" value={form.location_type} onChange={updateForm} maxLength="100" required /></label>
+          <label>Contract type<input name="contract_type" value={form.contract_type} onChange={updateForm} maxLength="100" required /></label>
+          <label>Category<input name="category" value={form.category} onChange={updateForm} maxLength="120" required /></label>
+          <label>Application URL<input name="official_apply_url" type="url" value={form.official_apply_url} onChange={updateForm} required /></label>
+          <label>Application deadline<input name="deadline_at" type="date" value={form.deadline_at} onChange={updateForm} /></label>
+          <label>Source name<input name="source_name" value={form.source_name} onChange={updateForm} maxLength="180" /></label>
+          <label>Source URL<input name="source_url" type="url" value={form.source_url || ""} onChange={updateForm} /></label>
+          <label className="dashboard-form-wide">Summary<textarea name="summary" value={form.summary} onChange={updateForm} maxLength="5000" rows="4" required /></label>
+          <label>Responsibilities<textarea name="responsibilities" value={form.responsibilities} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
+          <label>Qualifications<textarea name="qualifications" value={form.qualifications} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
+          {isAdmin && (
+            <label>Status
+              <select name="status" value={form.status} onChange={updateForm}>
+                <option value="draft">Draft</option>
+                <option value="active">Active</option>
+                <option value="closed">Closed</option>
+              </select>
+            </label>
+          )}
+          {formError && <p className="dashboard-message dashboard-message-error dashboard-form-wide" role="alert">{formError}</p>}
+          <div className="dashboard-form-actions dashboard-form-wide">
+            <button className="button button-primary dashboard-button" type="submit" disabled={saving}>{saving ? "Saving…" : editingSlug ? "Save changes" : "Create listing"}</button>
+            {editingSlug && <button className="button button-secondary" type="button" onClick={resetForm}>Cancel edit</button>}
+          </div>
+        </form>
+      </section>
+
+      <section className="dashboard-panel" aria-labelledby="managed-jobs-title">
+        <div className="dashboard-list-heading">
+          <h2 id="managed-jobs-title">{isAdmin ? "All job listings" : "Your submissions"}</h2>
+          <span>{managedJobs.length} shown</span>
+        </div>
+        {managedJobs.length ? (
+          <div className="dashboard-job-list">
+            {managedJobs.map((job) => (
+              <article className="dashboard-job" key={job.id}>
+                <div>
+                  <h3>{job.title}</h3>
+                  <p>{job.organization} · {job.location}</p>
+                </div>
+                <span className={`dashboard-status dashboard-status-${job.status}`}>{job.status}</span>
+                <div className="dashboard-job-actions">
+                  {canEditJob(job) && <button className="text-link" type="button" onClick={() => {
+                    setForm(jobToForm(job));
+                    setEditingSlug(job.slug);
+                    setFormError("");
+                    setNotice("");
+                  }}>Edit</button>}
+                  {canEditJob(job) && <button className="text-link dashboard-delete" type="button" onClick={() => handleDelete(job)}>Delete</button>}
+                  {!canEditJob(job) && <span className="dashboard-readonly">Only draft listings can be changed.</span>}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state dashboard-empty"><h3>No listings yet</h3><p>Create your first listing using the form above.</p></div>
+        )}
+      </section>
+    </main>
+  );
+}
+
 export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -651,6 +1066,9 @@ export default function App() {
           <Route path="/graduate-jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} menuMode="graduate" />} />
           <Route path="/jobs/:slug" element={<JobDetailPage />} />
           <Route path="/saved" element={<SavedPage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
+          <Route path="/dashboard" element={<DashboardPage jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} />} />
+          <Route path="/admin/dashboard" element={<DashboardPage requiredRole="admin" />} />
+          <Route path="/employer/dashboard" element={<DashboardPage requiredRole="employer" />} />
           <Route path="/sources" element={<SourcesPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="*" element={<main className="not-found"><h1>Page not found</h1><Link className="button button-primary" to="/">Back to jobs</Link></main>} />

@@ -39,12 +39,17 @@ export async function signInWithProvider(name) {
     throw new Error("Unsupported sign-in provider.");
   }
 
-  const { error } = await supabase.auth.signInWithOAuth({
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider: provider.provider,
     options: {
       redirectTo: `${window.location.origin}/login`,
+      skipBrowserRedirect: true,
       ...(provider.scopes ? { scopes: provider.scopes } : {}),
     },
   });
   if (error) throw error;
+  if (!data.url) {
+    throw new Error("Supabase did not return an authorization URL.");
+  }
+  return data.url;
 }
