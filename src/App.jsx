@@ -435,7 +435,14 @@ function SourcesPage() {
   return <main className="not-found"><p className="eyebrow-small">HOW JOBBRIDGE WORKS</p><h1>Clear sources. Direct applications.</h1><p>JobBridge helps you discover opportunities, then sends you to the hiring organization’s official portal to apply. Listings include source attribution and deadline information.</p><Link className="button button-primary" to="/">Browse opportunities</Link></main>;
 }
 
+function dashboardPathForRole(role) {
+  if (role === "admin") return "/admin/dashboard";
+  if (role === "employer") return "/employer/dashboard";
+  return "/dashboard";
+}
+
 function LoginPage() {
+  const navigate = useNavigate();
   const [authNotice, setAuthNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingProvider, setPendingProvider] = useState("");
@@ -480,7 +487,10 @@ function LoginPage() {
       popupWatchRef.current = null;
       setPendingProvider("");
       getCurrentUser()
-        .then((user) => setAuthNotice(`Signed in as ${user.email} (${user.role}).`))
+        .then((user) => {
+          setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+          navigate(dashboardPathForRole(user.role), { replace: true });
+        })
         .catch(() => setAuthNotice("The sign-in popup was closed before authentication completed."));
       return;
     }
@@ -510,7 +520,9 @@ function LoginPage() {
       setPendingProvider("");
       getCurrentUser()
         .then((user) => {
-          if (active) setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+          if (!active) return;
+          setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+          navigate(dashboardPathForRole(user.role), { replace: true });
         })
         .catch((error) => {
           if (active) setAuthNotice(`Sign-in completed, but the API access check failed: ${error.message}`);
@@ -546,7 +558,7 @@ function LoginPage() {
           window.opener.postMessage({ type: "jobbridge-oauth-success" }, window.location.origin);
           window.close();
         } else {
-          setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+          navigate(dashboardPathForRole(user.role), { replace: true });
         }
       })
       .catch((error) => {
@@ -565,7 +577,7 @@ function LoginPage() {
       subscription.unsubscribe();
       closeAuthPopup();
     };
-  }, []);
+  }, [navigate]);
 
   const handleProviderSignIn = async (provider) => {
     if (!isSupabaseConfigured) {
@@ -637,7 +649,7 @@ function LoginPage() {
             );
             try {
               const user = await getCurrentUser();
-              setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+              navigate(dashboardPathForRole(user.role), { replace: true });
             } catch (error) {
               setAuthNotice(`Signed in as ${signedInUser.email}, but the API access check failed: ${error.message}`);
             }
