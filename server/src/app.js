@@ -1,0 +1,45 @@
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import { pool } from "./lib/db.js";
+import { authenticate } from "./middleware/auth.js";
+import jobsRouter from "./routes/jobs.js";
+
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const app = express();
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(express.json({ limit: "1mb" }));
+
+app.get("/api/health", async (_req, res) => {
+  await pool.query("SELECT 1");
+  return res.json({ status: "ok" });
+});
+
+app.get("/api/auth/me", authenticate, (req, res) => {
+  return res.json({ user: req.auth });
+});
+
+app.use("/api/jobs", jobsRouter);
+
+app.use((_req, res) => {
+  return res.status(404).json({ error: "Route not found." });
+});
+
+app.use((error, _req, res, _next) => {
+  console.error("API request failed.", error);
+  if (res.headersSent) return;
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 500
+    ? error.status
+    : 500;
+  return res.status(status).json({
+    error: status === 500 ? "Internal server error." : error.message,
+  });
+});
+
+export default app;

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { mockJobs } from "./data/mockJobs.js";
+import { getCurrentUser, getJob, getJobs } from "./lib/api.js";
+import { isSupabaseConfigured, signInWithEmail, signInWithProvider, supabase } from "./lib/supabase.js";
 
 const locations = ["All Rwanda", "Kigali", "Field / Districts", "Remote"];
 
@@ -62,7 +63,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
   );
 }
 
-function Header({ onOpenNavigation, navigationOpen }) {
+function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [searchText, setSearchText] = useState(searchParams.get("q") || "");
@@ -90,6 +91,16 @@ function Header({ onOpenNavigation, navigationOpen }) {
         </form>
         <div className="header-actions">
           <Link className="employer-link" to="/login">For Employers</Link>
+          <button
+            className="theme-toggle"
+            type="button"
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            aria-pressed={theme === "dark"}
+            onClick={onToggleTheme}
+          >
+            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+            <span className="theme-toggle-label">{theme === "dark" ? "Light" : "Dark"}</span>
+          </button>
           <Link className="header-login" to="/login"><MenuIcon name="login" />Log in</Link>
         </div>
       </div>
@@ -192,7 +203,7 @@ function JobCard({ job }) {
   );
 }
 
-function FilterPanel({ organization, setOrganization, contract, setContract, organizations }) {
+function FilterPanel({ organization, setOrganization, contract, setContract, organizations, jobs }) {
   return (
     <aside className="filter-panel" aria-label="Job filters">
       <div className="filter-heading">
@@ -207,7 +218,7 @@ function FilterPanel({ organization, setOrganization, contract, setContract, org
       <label className="filter-label" htmlFor="contract-filter">Contract type</label>
       <select id="contract-filter" value={contract} onChange={(event) => setContract(event.target.value)}>
         <option value="">All contract types</option>
-        {[...new Set(mockJobs.map((job) => job.contract_type))].map((type) =>
+        {[...new Set(jobs.map((job) => job.contract_type))].map((type) =>
           <option key={type} value={type}>{type}</option>,
         )}
       </select>
@@ -219,17 +230,17 @@ function FilterPanel({ organization, setOrganization, contract, setContract, org
   );
 }
 
-function HomePage({ menuMode = "home" }) {
+function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
   const [location, setLocation] = useState("All Rwanda");
   const [organization, setOrganization] = useState("");
   const [contract, setContract] = useState("");
   const [sort, setSort] = useState("newest");
-  const organizations = [...new Set(mockJobs.map((job) => job.organization))].sort();
+  const organizations = [...new Set(jobs.map((job) => job.organization))].sort();
   const visibleJobs = useMemo(() => {
     const search = query.trim().toLowerCase();
-    return mockJobs
+    return jobs
       .filter((job) => {
         const matchesMenu = menuMode === "internships"
           ? job.contract_type === "Internship"
@@ -246,7 +257,7 @@ function HomePage({ menuMode = "home" }) {
       .sort((a, b) => sort === "closing"
         ? new Date(a.deadline_at || "9999-12-31") - new Date(b.deadline_at || "9999-12-31")
         : new Date(b.posted_at) - new Date(a.posted_at));
-  }, [query, location, organization, contract, sort, menuMode]);
+  }, [jobs, query, location, organization, contract, sort, menuMode]);
 
   return (
     <>
@@ -277,6 +288,7 @@ function HomePage({ menuMode = "home" }) {
             contract={contract}
             setContract={setContract}
             organizations={organizations}
+            jobs={jobs}
           />
           <section className="results" aria-labelledby="results-title">
             <div className="results-heading">
@@ -285,7 +297,9 @@ function HomePage({ menuMode = "home" }) {
                 <h2 id="results-title">
                   {menuMode === "internships" ? "Internship opportunities" : menuMode === "graduate" ? "Graduate opportunities" : "Find your next role"}
                 </h2>
-                <p className="result-count">{visibleJobs.length} open {visibleJobs.length === 1 ? "position" : "positions"}</p>
+                <p className="result-count">
+                  {loading ? "Loading opportunities…" : `${visibleJobs.length} open ${visibleJobs.length === 1 ? "position" : "positions"}`}
+                </p>
               </div>
               <label className="sort-control">Sort by
                 <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort jobs">
@@ -295,11 +309,15 @@ function HomePage({ menuMode = "home" }) {
               </label>
             </div>
             <div className="job-list">
-              {visibleJobs.length
+              {loading
+                ? <p className="api-message" role="status">Loading opportunities…</p>
+                : jobsError
+                  ? <p className="api-message" role="alert">Could not load opportunities: {jobsError}</p>
+                  : visibleJobs.length
                 ? visibleJobs.map((job) => <JobCard key={job.id} job={job} />)
                 : <div className="empty-state"><span aria-hidden="true">⌕</span><h3>No matching opportunities</h3><p>Try a different keyword or clear one of your filters.</p></div>}
             </div>
-            <p className="demo-disclaimer">Sample listings for the frontend preview. Check the employer portal for current openings and full details.</p>
+            <p className="demo-disclaimer">Check the employer portal for current openings and full details.</p>
           </section>
         </div>
       </main>
@@ -310,7 +328,36 @@ function HomePage({ menuMode = "home" }) {
 
 function JobDetailPage() {
   const { slug } = useParams();
-  const job = mockJobs.find((item) => item.slug === slug);
+  const [job, setJob] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [jobError, setJobError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setJob(null);
+    setJobError("");
+    setLoading(true);
+    getJob(slug)
+      .then((result) => {
+        if (active) setJob(result);
+      })
+      .catch((error) => {
+        if (active) setJobError(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return <main className="not-found"><p className="api-message" role="status">Loading opportunity…</p></main>;
+  }
+  if (jobError) {
+    return <main className="not-found"><p className="eyebrow-small">UNABLE TO LOAD OPPORTUNITY</p><p role="alert">{jobError}</p><Link className="button button-primary" to="/">Back to jobs</Link></main>;
+  }
   if (!job) {
     return <main className="not-found"><p className="eyebrow-small">OPPORTUNITY NOT FOUND</p><h1>This job may have moved.</h1><p>Browse current opportunities to find another role.</p><Link className="button button-primary" to="/">Back to jobs</Link></main>;
   }
@@ -389,20 +436,62 @@ function SourcesPage() {
 
 function LoginPage() {
   const [authNotice, setAuthNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingProvider, setPendingProvider] = useState("");
   const providers = [
     {
+      id: "google",
       name: "Google",
       logo: "https://d8it4huxumps7.cloudfront.net/uploads/images/google-logo-icon.webp",
     },
     {
+      id: "linkedin",
       name: "LinkedIn",
       logo: "https://d8it4huxumps7.cloudfront.net/uploads/images/664ecbbb1335e_linkedin_fav.png",
     },
     {
+      id: "microsoft",
       name: "Microsoft",
       logo: "https://d8it4huxumps7.cloudfront.net/uploads/images/69099ee004fa4_microsoft_logo.png?d=50x50",
     },
   ];
+
+  useEffect(() => {
+    let active = true;
+    if (!supabase) return undefined;
+
+    supabase.auth.getSession()
+      .then(async ({ data, error }) => {
+        if (!active) return;
+        if (error) throw error;
+        if (!data.session) return;
+        const user = await getCurrentUser();
+        if (active) setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+      })
+      .catch((error) => {
+        if (active) setAuthNotice(`Sign-in session check failed: ${error.message}`);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleProviderSignIn = async (provider) => {
+    if (!isSupabaseConfigured) {
+      setAuthNotice("Supabase sign-in is not configured. Set the VITE_SUPABASE_* variables and restart the frontend.");
+      return;
+    }
+
+    setPendingProvider(provider.id);
+    setAuthNotice("");
+    try {
+      await signInWithProvider(provider.id);
+    } catch (error) {
+      setAuthNotice(`${provider.name} sign-in could not be started: ${error.message}`);
+      setPendingProvider("");
+    }
+  };
 
   return (
     <main className="login-shell">
@@ -417,38 +506,61 @@ function LoginPage() {
               className="social-login-button"
               key={provider.name}
               type="button"
-              onClick={() => setAuthNotice(`${provider.name} sign-in is not connected yet.`)}
+              disabled={Boolean(pendingProvider) || isSubmitting}
+              onClick={() => handleProviderSignIn(provider)}
             >
               <img src={provider.logo} alt="" />
-              <span>Continue with {provider.name}</span>
+              <span>{pendingProvider === provider.id ? "Redirecting…" : `Continue with ${provider.name}`}</span>
             </button>
           ))}
         </div>
         <div className="login-divider"><span>Or continue with email</span></div>
-        <form onSubmit={(event) => {
+        <form onSubmit={async (event) => {
           event.preventDefault();
-          setAuthNotice("Email sign-in is not connected yet.");
+          if (!isSupabaseConfigured) {
+            setAuthNotice("Supabase sign-in is not configured. Set the VITE_SUPABASE_* variables and restart the frontend.");
+            return;
+          }
+          setIsSubmitting(true);
+          setAuthNotice("");
+          try {
+            const signedInUser = await signInWithEmail(
+              event.currentTarget.elements.namedItem("email").value,
+              event.currentTarget.elements.namedItem("password").value,
+            );
+            try {
+              const user = await getCurrentUser();
+              setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+            } catch (error) {
+              setAuthNotice(`Signed in as ${signedInUser.email}, but the API access check failed: ${error.message}`);
+            }
+          } catch (error) {
+            setAuthNotice(`Supabase sign-in failed: ${error.message}`);
+          } finally {
+            setIsSubmitting(false);
+          }
         }}>
           <label htmlFor="login-email">Email address</label>
-          <input id="login-email" type="email" placeholder="you@example.com" autoComplete="email" required />
+          <input id="login-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
           <label htmlFor="login-password">Password</label>
-          <input id="login-password" type="password" placeholder="Enter your password" autoComplete="current-password" required />
+          <input id="login-password" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required />
           <div className="login-options">
-            <label><input type="checkbox" /> Remember me</label>
             <button type="button" onClick={() => setAuthNotice("Password recovery is not available yet.")}>Forgot password?</button>
           </div>
-          <button className="button button-primary" type="submit">Continue with Email</button>
+          <button className="button button-primary" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Signing in…" : "Continue with Email"}
+          </button>
         </form>
         {authNotice && <p className="login-notice" role="status">{authNotice}</p>}
-        <p className="login-signup">New to JobBridge? <button type="button">Create an account</button></p>
+        <p className="login-signup">Accounts are created by invitation through JobBridge administrators.</p>
       </section>
     </main>
   );
 }
 
-function SavedPage() {
+function SavedPage({ jobs, loading, jobsError }) {
   const [savedSlugs] = useState(getSavedJobs);
-  const savedJobs = mockJobs.filter((job) => savedSlugs.includes(job.slug));
+  const savedJobs = jobs.filter((job) => savedSlugs.includes(job.slug));
 
   return (
     <main className="saved-shell">
@@ -457,7 +569,11 @@ function SavedPage() {
         <h1>Saved jobs</h1>
         <p>{savedJobs.length} saved {savedJobs.length === 1 ? "opportunity" : "opportunities"}</p>
       </div>
-      {savedJobs.length ? (
+      {loading ? (
+        <p className="api-message" role="status">Loading saved opportunities…</p>
+      ) : jobsError ? (
+        <p className="api-message" role="alert">Could not load saved opportunities: {jobsError}</p>
+      ) : savedJobs.length ? (
         <div className="saved-grid">
           {savedJobs.map((job) => <JobCard key={job.id} job={job} />)}
         </div>
@@ -476,6 +592,42 @@ function SavedPage() {
 export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [jobs, setJobs] = useState([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsError, setJobsError] = useState("");
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("jobbridge-theme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("jobbridge-theme", theme);
+    } catch (error) {
+      console.warn("Unable to save the theme preference.", error);
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    let active = true;
+    getJobs()
+      .then((result) => {
+        if (active) setJobs(result);
+      })
+      .catch((error) => {
+        if (active) setJobsError(error.message);
+      })
+      .finally(() => {
+        if (active) setJobsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? "app-shell-collapsed" : ""}`}>
@@ -486,14 +638,19 @@ export default function App() {
         onMobileClose={() => setMobileSidebarOpen(false)}
       />
       <div className="app-content">
-        <Header onOpenNavigation={() => setMobileSidebarOpen(true)} navigationOpen={mobileSidebarOpen} />
+        <Header
+          onOpenNavigation={() => setMobileSidebarOpen(true)}
+          navigationOpen={mobileSidebarOpen}
+          theme={theme}
+          onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+        />
         <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/jobs" element={<HomePage />} />
-          <Route path="/internships" element={<HomePage menuMode="internships" />} />
-          <Route path="/graduate-jobs" element={<HomePage menuMode="graduate" />} />
+          <Route path="/" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
+          <Route path="/jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
+          <Route path="/internships" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} menuMode="internships" />} />
+          <Route path="/graduate-jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} menuMode="graduate" />} />
           <Route path="/jobs/:slug" element={<JobDetailPage />} />
-          <Route path="/saved" element={<SavedPage />} />
+          <Route path="/saved" element={<SavedPage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
           <Route path="/sources" element={<SourcesPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="*" element={<main className="not-found"><h1>Page not found</h1><Link className="button button-primary" to="/">Back to jobs</Link></main>} />
