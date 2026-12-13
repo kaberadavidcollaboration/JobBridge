@@ -50,20 +50,16 @@ export async function getManagedJobs() {
   return payload.jobs;
 }
 
+export async function fetchReliefWebJobsNow() {
+  return request("/jobs/ingest/reliefweb", { method: "POST" });
+}
+
 export async function getJob(slug) {
   const payload = await request(`/jobs/${encodeURIComponent(slug)}`);
   if (!payload?.job) {
     throw new Error("API response did not contain the requested job.");
   }
   return payload.job;
-}
-
-export async function getCurrentUser() {
-  const payload = await request("/auth/me");
-  if (!payload?.user?.id || !payload.user.role) {
-    throw new Error("API response did not contain an authenticated user profile.");
-  }
-  return payload.user;
 }
 
 export async function createJob(job) {

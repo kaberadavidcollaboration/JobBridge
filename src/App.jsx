@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, getCurrentUser, getJob, getJobs, getManagedJobs, updateJob } from "./lib/api.js";
-import { isSupabaseConfigured, signInWithEmail, signInWithProvider, supabase } from "./lib/supabase.js";
+import { createJob, deleteJob, fetchReliefWebJobsNow, getJob, getJobs, getManagedJobs, updateJob } from "./lib/api.js";
+import { getCurrentProfile, isSupabaseConfigured, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 
 const locations = ["All Rwanda", "Kigali", "Field / Districts", "Remote"];
 
@@ -24,11 +24,37 @@ function MenuIcon({ name }) {
     jobs: <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></>,
     collapse: <path d="m15 18-6-6 6-6"/>,
     search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,
+    logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
   };
   return <svg className="menu-icon" viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
+function SignOutButton({ className, onMobileClose }) {
+  const navigate = useNavigate();
+  const [signOutError, setSignOutError] = useState("");
+
+  const handleSignOut = async () => {
+    setSignOutError("");
+    try {
+      await signOut();
+      onMobileClose?.();
+      navigate("/", { replace: true });
+    } catch (error) {
+      setSignOutError(error.message);
+    }
+  };
+
+  return (
+    <>
+      <button className={className} type="button" onClick={handleSignOut}>
+        <MenuIcon name="logout" /><span className="sidebar-label">Log out</span>
+      </button>
+      {signOutError && <p className="signout-error" role="alert">{signOutError}</p>}
+    </>
+  );
+}
+
+function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn }) {
   return (
     <>
       {mobileOpen && <button className="sidebar-overlay" type="button" aria-label="Close navigation" onClick={onMobileClose} />}
@@ -43,7 +69,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
           </button>
           <button className="sidebar-mobile-close" type="button" aria-label="Close navigation" onClick={onMobileClose}>×</button>
         </div>
-        <Link className="sidebar-post-link" to="/login" onClick={onMobileClose}><span aria-hidden="true">＋</span><span className="sidebar-label">For Employers</span></Link>
+        <Link className="sidebar-post-link" to={isLoggedIn ? "/dashboard" : "/login"} onClick={onMobileClose}><span aria-hidden="true">＋</span><span className="sidebar-label">{isLoggedIn ? "Dashboard" : "For Employers"}</span></Link>
         <nav className="sidebar-nav" aria-label="Explore JobBridge">
           <p className="sidebar-section-label">EXPLORE</p>
           <NavLink to="/" end title="Home" onClick={onMobileClose}><MenuIcon name="home" /><span className="sidebar-label">Home</span></NavLink>
@@ -58,13 +84,15 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
           <span className="sidebar-promo-mark" aria-hidden="true">✦</span>
           <div className="sidebar-label"><strong>Find work that matters</strong><p>Verified opportunities across Rwanda.</p></div>
         </div>
-        <Link className="sidebar-login-link" to="/login" onClick={onMobileClose}><MenuIcon name="login" /><span className="sidebar-label">Log in</span></Link>
+        {isLoggedIn
+          ? <SignOutButton className="sidebar-login-link sidebar-signout" onMobileClose={onMobileClose} />
+          : <Link className="sidebar-login-link" to="/login" onClick={onMobileClose}><MenuIcon name="login" /><span className="sidebar-label">Log in</span></Link>}
       </aside>
     </>
   );
 }
 
-function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme }) {
+function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme, isLoggedIn }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [searchText, setSearchText] = useState(searchParams.get("q") || "");
@@ -76,6 +104,9 @@ function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme }) {
         <button className="mobile-nav-toggle" type="button" aria-label={navigationOpen ? "Navigation open" : "Open navigation"} aria-expanded={navigationOpen} aria-controls="jobbridge-sidebar" onClick={onOpenNavigation}>
           <span /><span /><span />
         </button>
+        <Link className="header-mobile-brand" to="/" aria-label="JobBridge home">
+          <img src="/favicon.png" alt="" />
+        </Link>
         <form className="header-search" role="search" onSubmit={(event) => {
           event.preventDefault();
           const query = searchText.trim();
@@ -91,7 +122,7 @@ function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme }) {
           />
         </form>
         <div className="header-actions">
-          <Link className="employer-link" to="/login">For Employers</Link>
+          {!isLoggedIn && <Link className="employer-link" to="/login">For Employers</Link>}
           <button
             className="theme-toggle"
             type="button"
@@ -102,7 +133,9 @@ function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme }) {
             <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
             <span className="theme-toggle-label">{theme === "dark" ? "Light" : "Dark"}</span>
           </button>
-          <Link className="header-login" to="/login"><MenuIcon name="login" />Log in</Link>
+          {isLoggedIn
+            ? <Link className="header-login" to="/dashboard"><MenuIcon name="jobs" />Dashboard</Link>
+            : <Link className="header-login" to="/login"><MenuIcon name="login" />Log in</Link>}
         </div>
       </div>
     </header>
@@ -432,7 +465,22 @@ function Footer() {
 }
 
 function SourcesPage() {
-  return <main className="not-found"><p className="eyebrow-small">HOW JOBBRIDGE WORKS</p><h1>Clear sources. Direct applications.</h1><p>JobBridge helps you discover opportunities, then sends you to the hiring organization’s official portal to apply. Listings include source attribution and deadline information.</p><Link className="button button-primary" to="/">Browse opportunities</Link></main>;
+  return (
+    <main className="not-found sources-page">
+      <p className="eyebrow-small">HOW JOBBRIDGE WORKS</p>
+      <h1>Clear sources. Direct applications.</h1>
+      <p>JobBridge helps you discover opportunities, then sends you to the hiring organization’s official portal to apply. Listings include source attribution and deadline information.</p>
+      <section className="source-directory" aria-labelledby="devex-source-title">
+        <p className="eyebrow-small">PARTNER JOB BOARDS</p>
+        <h2 id="devex-source-title">Explore Devex opportunities</h2>
+        <p>Browse development-sector roles on Devex. Check the original employer listing for current details and apply directly through its official portal.</p>
+        <a className="button button-primary" href="https://www.devex.com/jobs" target="_blank" rel="noopener noreferrer">
+          Visit Devex jobs <span aria-hidden="true">↗</span>
+        </a>
+      </section>
+      <Link className="button button-secondary sources-browse-link" to="/">Browse JobBridge opportunities</Link>
+    </main>
+  );
 }
 
 function dashboardPathForRole(role) {
@@ -446,6 +494,8 @@ function LoginPage() {
   const [authNotice, setAuthNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingProvider, setPendingProvider] = useState("");
+  const [isCheckingSession, setIsCheckingSession] = useState(Boolean(supabase));
+  const [hasSession, setHasSession] = useState(false);
   const authPopupRef = useRef(null);
   const popupWatchRef = useRef(null);
   const providers = [
@@ -486,7 +536,7 @@ function LoginPage() {
       authPopupRef.current = null;
       popupWatchRef.current = null;
       setPendingProvider("");
-      getCurrentUser()
+      getCurrentProfile()
         .then((user) => {
           setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
           navigate(dashboardPathForRole(user.role), { replace: true });
@@ -509,16 +559,20 @@ function LoginPage() {
         window.close();
       } else {
         setAuthNotice(`Sign-in failed: ${callbackError}`);
+        setIsCheckingSession(false);
       }
       return undefined;
     }
-    if (!supabase) return undefined;
+    if (!supabase) {
+      setIsCheckingSession(false);
+      return undefined;
+    }
 
     const finishPopupSignIn = () => {
       if (!active) return;
       closeAuthPopup();
       setPendingProvider("");
-      getCurrentUser()
+      getCurrentProfile()
         .then((user) => {
           if (!active) return;
           setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
@@ -542,6 +596,7 @@ function LoginPage() {
     window.addEventListener("message", handlePopupMessage);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setHasSession(Boolean(session));
       if (event === "SIGNED_IN" && session && authPopupRef.current && !isPopup) {
         window.setTimeout(finishPopupSignIn, 0);
       }
@@ -551,8 +606,12 @@ function LoginPage() {
       .then(async ({ data, error }) => {
         if (!active) return;
         if (error) throw error;
-        if (!data.session) return;
-        const user = await getCurrentUser();
+        if (!data.session) {
+          setIsCheckingSession(false);
+          return;
+        }
+        setHasSession(true);
+        const user = await getCurrentProfile();
         if (!active) return;
         if (isPopup) {
           window.opener.postMessage({ type: "jobbridge-oauth-success" }, window.location.origin);
@@ -563,6 +622,7 @@ function LoginPage() {
       })
       .catch((error) => {
         if (!active) return;
+        setIsCheckingSession(false);
         if (isPopup) {
           window.opener.postMessage({ type: "jobbridge-oauth-error", message: error.message }, window.location.origin);
           window.close();
@@ -612,6 +672,24 @@ function LoginPage() {
     }
   };
 
+  if (isCheckingSession) {
+    return <main className="login-shell"><p className="api-message" role="status">Checking your sign-in…</p></main>;
+  }
+
+  if (hasSession) {
+    return (
+      <main className="login-shell">
+        <section className="login-card" aria-labelledby="already-signed-in-title">
+          <p className="eyebrow-small">ACCOUNT ACTIVE</p>
+          <h1 id="already-signed-in-title">You’re already signed in</h1>
+          <p className="login-copy">{authNotice || "Your JobBridge account is active."}</p>
+          <Link className="button button-primary dashboard-button" to="/dashboard">Open dashboard</Link>
+          <SignOutButton className="button button-secondary dashboard-button" />
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="login-shell">
       <section className="login-card" aria-labelledby="login-title">
@@ -647,8 +725,9 @@ function LoginPage() {
               event.currentTarget.elements.namedItem("email").value,
               event.currentTarget.elements.namedItem("password").value,
             );
+            setHasSession(true);
             try {
-              const user = await getCurrentUser();
+              const user = await getCurrentProfile();
               navigate(dashboardPathForRole(user.role), { replace: true });
             } catch (error) {
               setAuthNotice(`Signed in as ${signedInUser.email}, but the API access check failed: ${error.message}`);
@@ -791,6 +870,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [form, setForm] = useState(emptyJobForm);
   const [editingSlug, setEditingSlug] = useState("");
   const [saving, setSaving] = useState(false);
+  const [fetchingJobs, setFetchingJobs] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const isAdmin = user?.role === "admin";
@@ -802,7 +882,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         if (!isSupabaseConfigured) {
           throw new Error("Supabase sign-in is not configured for this application.");
         }
-        const currentUser = await getCurrentUser();
+        const currentUser = await getCurrentProfile();
         if (!active) return;
         setUser(currentUser);
         if (currentUser.role === "admin" || currentUser.role === "employer") {
@@ -886,6 +966,22 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
   };
 
+  const handleFetchJobsNow = async () => {
+    setFetchingJobs(true);
+    setDashboardError("");
+    setNotice("");
+    try {
+      const result = await fetchReliefWebJobsNow();
+      const refreshedJobs = await getManagedJobs();
+      setManagedJobs(refreshedJobs);
+      setNotice(`ReliefWeb fetch complete: ${result.imported} imported or updated; ${result.skipped} skipped.`);
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      setFetchingJobs(false);
+    }
+  };
+
   if (loading) {
     return <main className="dashboard-shell"><p className="api-message" role="status">Loading your dashboard…</p></main>;
   }
@@ -938,6 +1034,11 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           <h1>{isAdmin ? "Job management" : "Your job listings"}</h1>
           <p className="dashboard-copy">Signed in as {user.email} · {user.role}</p>
         </div>
+        {isAdmin && (
+          <button className="button button-primary dashboard-button" type="button" onClick={handleFetchJobsNow} disabled={fetchingJobs}>
+            {fetchingJobs ? "Fetching jobs…" : "Fetch jobs now"}
+          </button>
+        )}
       </div>
       {dashboardError && <p className="dashboard-message dashboard-message-error" role="alert">{dashboardError}</p>}
       {notice && <p className="dashboard-message" role="status">{notice}</p>}
@@ -1019,6 +1120,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
 export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [jobs, setJobs] = useState([]);
   const [jobsLoading, setJobsLoading] = useState(true);
   const [jobsError, setJobsError] = useState("");
@@ -1038,6 +1140,30 @@ export default function App() {
       console.warn("Unable to save the theme preference.", error);
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let active = true;
+    let receivedAuthEvent = false;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      receivedAuthEvent = true;
+      setIsLoggedIn(Boolean(session));
+    });
+
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (active && !receivedAuthEvent) setIsLoggedIn(Boolean(data.session));
+      })
+      .catch((error) => {
+        if (active) console.error("Unable to read the Supabase session for navigation.", error);
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1063,6 +1189,7 @@ export default function App() {
         onToggle={() => setSidebarCollapsed((value) => !value)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
+        isLoggedIn={isLoggedIn}
       />
       <div className="app-content">
         <Header
@@ -1070,6 +1197,7 @@ export default function App() {
           navigationOpen={mobileSidebarOpen}
           theme={theme}
           onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+          isLoggedIn={isLoggedIn}
         />
         <Routes>
           <Route path="/" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />

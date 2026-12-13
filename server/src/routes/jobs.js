@@ -2,6 +2,8 @@ import { Router } from "express";
 import { pool } from "../lib/db.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { slugifyJob, validateJobPayload } from "../lib/job-validation.js";
+import { getReliefWebAppname } from "../ingestion/config.js";
+import { syncReliefWebJobs } from "../ingestion/sync-reliefweb.js";
 
 const router = Router();
 const jobColumns = [
@@ -100,6 +102,17 @@ router.get("/manage", authenticate, requireRole("employer", "admin"), async (req
     isAdmin ? [] : [req.auth.id],
   );
   return res.json({ jobs: rows });
+});
+
+router.post("/ingest/reliefweb", authenticate, requireRole("admin"), async (_req, res) => {
+  if (!getReliefWebAppname()) {
+    return res.status(503).json({
+      error: "ReliefWeb import skipped: RELIEFWEB_APPNAME is missing or still a placeholder.",
+    });
+  }
+
+  const result = await syncReliefWebJobs();
+  return res.json({ message: "ReliefWeb import complete.", ...result });
 });
 
 router.get("/:slug", async (req, res) => {

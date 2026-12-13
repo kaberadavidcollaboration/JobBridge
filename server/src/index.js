@@ -20,10 +20,13 @@ await pool.query("SELECT 1");
 const server = app.listen(port, () => {
   console.log(`JobBridge API listening on port ${port}.`);
 });
+const { startReliefWebScheduler } = await import("./ingestion/scheduler.js");
+const stopReliefWebScheduler = startReliefWebScheduler();
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     server.close(async () => {
+      await stopReliefWebScheduler();
       await pool.end();
       process.exit(0);
     });

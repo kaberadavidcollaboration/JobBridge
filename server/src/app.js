@@ -1,5 +1,6 @@
-import cors from "cors";
+﻿import cors from "cors";
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { pool } from "./lib/db.js";
 import { authenticate } from "./middleware/auth.js";
@@ -12,8 +13,10 @@ const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use("/api", rateLimit({ windowMs: 60_000, limit: 60 }));
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", async (_req, res) => {

@@ -29,6 +29,37 @@ export async function signInWithEmail(email, password) {
   return data.user;
 }
 
+export async function signOut() {
+  if (!supabase) {
+    throw new Error("Supabase sign-in is not configured.");
+  }
+
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+export async function getCurrentProfile() {
+  if (!supabase) {
+    throw new Error("Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable sign-in.");
+  }
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError) throw userError;
+  if (!user) throw new Error("Sign in to access your dashboard.");
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) throw profileError;
+  if (!profile) {
+    throw new Error("Your JobBridge profile was not found. Apply the database migration, then sign in again.");
+  }
+
+  return { id: user.id, email: user.email, role: profile.role };
+}
+
 export async function signInWithProvider(name) {
   if (!supabase) {
     throw new Error("Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable sign-in.");
