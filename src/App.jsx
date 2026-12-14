@@ -157,8 +157,23 @@ function deadlineLabel(job) {
   return `Closes ${formatDate(job.deadline_at, { day: "numeric", month: "short" })}`;
 }
 
-function SourceTag({ children }) {
-  return <span className="source-tag"><span className="source-check">✓</span>{children}</span>;
+function SourceAttribution({ job }) {
+  const sourceLabel = /^reliefweb(?:\s+(?:rss|api))?$/i.test(job.source_name)
+    ? "ReliefWeb"
+    : job.source_name;
+  const label = `Source: ${sourceLabel}`;
+  if (!job.source_url) return <span className="source-attribution">{label}</span>;
+  return (
+    <a
+      className="source-attribution"
+      href={job.source_url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`View original listing on ${sourceLabel}`}
+    >
+      {label}<span aria-hidden="true">↗</span>
+    </a>
+  );
 }
 
 function getSavedJobs() {
@@ -244,7 +259,7 @@ function JobCard({ job }) {
       <p className="job-summary">{job.summary}</p>
       <div className="job-card-footer">
         <div className="card-footer-info">
-          <SourceTag>{job.source_name}</SourceTag>
+          <SourceAttribution job={job} />
           <span className={`deadline ${isExpired(job) ? "deadline-expired" : ""}`}>{deadlineLabel(job)}</span>
         </div>
         <div className="job-card-actions">
@@ -465,7 +480,7 @@ function JobDetailPage() {
           <article className="detail-main">
             <div className="detail-org-row">
               <OrganizationImage job={job} large />
-              <div><p className="organization-name">{job.organization}</p><SourceTag>{job.source_name}</SourceTag></div>
+              <div><p className="organization-name">{job.organization}</p><SourceAttribution job={job} /></div>
             </div>
             <h1>{job.title}</h1>
             <div className="detail-meta">
