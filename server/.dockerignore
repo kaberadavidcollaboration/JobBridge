@@ -3,4 +3,3 @@
 .envcls
 node_modules
 test
-supabase-ca.crt

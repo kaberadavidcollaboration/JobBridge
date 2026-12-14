@@ -247,7 +247,10 @@ function JobCard({ job }) {
           <SourceTag>{job.source_name}</SourceTag>
           <span className={`deadline ${isExpired(job) ? "deadline-expired" : ""}`}>{deadlineLabel(job)}</span>
         </div>
-        <Link className="text-link" to={`/jobs/${job.slug}`}>View details <span aria-hidden="true">→</span></Link>
+        <div className="job-card-actions">
+          <Link className="button button-secondary" to={`/jobs/${job.slug}`}>View job</Link>
+          <ApplyLink job={job} />
+        </div>
       </div>
     </article>
   );
@@ -297,6 +300,26 @@ function FilterPanel({ organization, setOrganization, contract, setContract, org
   );
 }
 
+function JobBrowseNav() {
+  const links = [
+    { to: "/jobs", label: "All jobs", icon: "jobs" },
+    { to: "/internships", label: "Internships", icon: "internship" },
+    { to: "/graduate-jobs", label: "Graduate roles", icon: "graduate" },
+    { to: "/saved", label: "Saved jobs", icon: "saved" },
+  ];
+
+  return (
+    <nav className="job-browse-nav" aria-label="Browse job categories">
+      {links.map(({ to, label, icon }) => (
+        <NavLink key={to} to={to} className={({ isActive }) => `job-browse-link${isActive ? " job-browse-link-active" : ""}`}>
+          <MenuIcon name={icon} />
+          <span>{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
@@ -338,6 +361,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
       </section>
 
       <main className="page-shell">
+        <JobBrowseNav />
         <div className="location-strip" aria-label="Filter by location">
           {locations.map((item) => (
             <button

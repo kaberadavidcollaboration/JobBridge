@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import pg from "pg";
 
 if (!process.env.DATABASE_URL) {
@@ -7,9 +8,10 @@ if (!process.env.DATABASE_URL) {
 }
 
 const { Pool } = pg;
+const supabaseCa = readFileSync(new URL("../supabase-ca.crt", import.meta.url), "utf8");
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: true },
+  ssl: { rejectUnauthorized: true, ca: supabaseCa },
   max: 1,
   connectionTimeoutMillis: 5_000,
 });
