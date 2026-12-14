@@ -27,7 +27,7 @@ Restart the Vite process after changing frontend environment variables; Vite sub
 
 ## Production deployment (Vercel frontend + Render API)
 
-The repository's Vercel configuration builds only the frontend. `render.yaml` defines a separate Docker-based Render API service and installs Python Requests for the ReliefWeb page-image reader. The Docker context excludes local environment files. Render prompts for `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `CLIENT_ORIGIN`; enter them in Render's environment settings and never add secret values to `render.yaml`.
+The repository's Vercel configuration builds only the frontend. `render.yaml` defines a separate Docker-based Render API service and installs Python Requests for the ReliefWeb page-image reader. The Docker context excludes local environment files. Render prompts for `DATABASE_URL`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY`; enter these secrets in Render's environment settings and never commit them. The Blueprint sets `CLIENT_ORIGIN` to the production Vercel origin `https://job-bridge-eight.vercel.app`.
 
 Before deploying the new API version, apply migration 006 to the production Supabase database. In the SQL editor, review and run only:
 
@@ -39,7 +39,7 @@ ALTER TABLE public.jobs
 
 This adds only the two nullable fields to `public.jobs`. Alternatively, after verifying the server `.env` points to the intended production database, run `npm run api:migrate:job-content` from the repository root. Do not deploy the code before the migration succeeds; the API selects these columns on every jobs request.
 
-Then connect the repository to Render using the root `render.yaml` Blueprint and enter the requested values. Once Render reports the API healthy, set the Vercel production environment variable `VITE_API_BASE_URL` to the Render service's HTTPS origin (no trailing slash), and redeploy the Vercel frontend. Set Render's `CLIENT_ORIGIN` to the exact production frontend origin. Add the production frontend URL to Supabase Auth's allowed site and redirect URLs. Verify `https://<render-service>/api/health`, sign in as an admin, fetch jobs, edit a listing, and publish drafts from the deployed site. The API requires a reachable Supabase PostgreSQL database at startup; health checks intentionally fail if it cannot connect.
+Then connect the repository to Render using the root `render.yaml` Blueprint and enter the requested database and Supabase values. The existing `https://jobridge-1.onrender.com` address is currently serving a static placeholder page, not this API; its `/api/health` route returns 404. Do not use that address as `VITE_API_BASE_URL`. Once Render creates and starts the `jobbridge-api` web service, copy that service's actual HTTPS `onrender.com` URL from its dashboard. Set the Vercel production environment variable `VITE_API_BASE_URL` to that API origin (no trailing slash), then redeploy the Vercel frontend. The Blueprint already sets CORS to allow the production Vercel origin. If you use a different frontend domain, update Render's `CLIENT_ORIGIN` to that exact origin and redeploy the API. Add the production frontend URL to Supabase Auth's allowed site and redirect URLs. Verify the API URL plus `/api/health`, sign in as an admin, fetch jobs, edit a listing, and publish drafts from the deployed site. The API requires a reachable Supabase PostgreSQL database at startup; health checks intentionally fail if it cannot connect.
 
 ## Social sign-in providers
 
