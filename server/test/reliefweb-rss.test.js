@@ -36,7 +36,7 @@ test("parses RSS listings from multiple countries", () => {
   assert.equal(jobs[2].title, "Global Programme Specialist");
 });
 
-test("normalizes a Rwanda RSS listing with source attribution and application link", () => {
+test("normalizes a Rwanda RSS listing with a neutral summary and application link", () => {
   const job = normalizeReliefWebRssJob(parseReliefWebRss(feed)[0]);
   assert.equal(job.source_name, "ReliefWeb RSS");
   assert.equal(job.external_id, "123");
@@ -45,7 +45,7 @@ test("normalizes a Rwanda RSS listing with source attribution and application li
   assert.equal(job.official_apply_url, "https://example.org/apply");
   assert.equal(job.source_url, "https://reliefweb.int/job/123/programme-officer");
   assert.equal(job.status, "draft");
-  assert.equal(job.summary, "Job listing published by Example Organization via ReliefWeb. See the linked source for details.");
+  assert.equal(job.summary, "Review the role description and apply through the official listing.");
   assert.ok(job.description.includes("Country: Rwanda\nOrganization: Example Organization"));
 });
 

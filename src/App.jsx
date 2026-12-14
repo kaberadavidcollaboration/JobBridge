@@ -76,7 +76,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn })
           <NavLink to="/graduate-jobs" title="Graduate Jobs" onClick={onMobileClose}><MenuIcon name="graduate" /><span className="sidebar-label">Graduate Jobs</span></NavLink>
           <NavLink to="/saved" title="Saved Jobs" onClick={onMobileClose}><MenuIcon name="saved" /><span className="sidebar-label">Saved Jobs</span></NavLink>
           <NavLink to="/dashboard" title="Dashboard" onClick={onMobileClose}><MenuIcon name="jobs" /><span className="sidebar-label">Dashboard</span></NavLink>
-          <NavLink to="/sources" title="How it works" onClick={onMobileClose}><MenuIcon name="sources" /><span className="sidebar-label">How it works</span></NavLink>
+          <NavLink to="/sources" title="About" onClick={onMobileClose}><MenuIcon name="sources" /><span className="sidebar-label">About</span></NavLink>
         </nav>
         <div className="sidebar-promo">
           <span className="sidebar-promo-mark" aria-hidden="true">✦</span>
@@ -155,25 +155,6 @@ function deadlineLabel(job) {
   const daysLeft = Math.ceil((new Date(job.deadline_at).getTime() - Date.now()) / 86400000);
   if (daysLeft <= 7) return `Closes in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`;
   return `Closes ${formatDate(job.deadline_at, { day: "numeric", month: "short" })}`;
-}
-
-function SourceAttribution({ job }) {
-  const sourceLabel = /^reliefweb(?:\s+(?:rss|api))?$/i.test(job.source_name)
-    ? "ReliefWeb"
-    : job.source_name;
-  const label = `Source: ${sourceLabel}`;
-  if (!job.source_url) return <span className="source-attribution">{label}</span>;
-  return (
-    <a
-      className="source-attribution"
-      href={job.source_url}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={`View original listing on ${sourceLabel}`}
-    >
-      {label}<span aria-hidden="true">↗</span>
-    </a>
-  );
 }
 
 function getSavedJobs() {
@@ -259,7 +240,6 @@ function JobCard({ job }) {
       <p className="job-summary">{job.summary}</p>
       <div className="job-card-footer">
         <div className="card-footer-info">
-          <SourceAttribution job={job} />
           <span className={`deadline ${isExpired(job) ? "deadline-expired" : ""}`}>{deadlineLabel(job)}</span>
         </div>
         <div className="job-card-actions">
@@ -480,7 +460,7 @@ function JobDetailPage() {
           <article className="detail-main">
             <div className="detail-org-row">
               <OrganizationImage job={job} large />
-              <div><p className="organization-name">{job.organization}</p><SourceAttribution job={job} /></div>
+              <p className="organization-name">{job.organization}</p>
             </div>
             <h1>{job.title}</h1>
             <div className="detail-meta">
@@ -522,7 +502,6 @@ function JobDetailPage() {
               </dl>
               <p className={`deadline-status ${expired ? "deadline-expired" : ""}`}>{deadlineLabel(job)}</p>
               <ApplyLink job={job} />
-              <a className="source-link" href={job.source_url} target="_blank" rel="noopener noreferrer">View Original Source <span aria-hidden="true">↗</span></a>
               <p className="external-note">You’ll continue to the employer’s website to apply.</p>
             </div>
           </aside>
@@ -546,20 +525,46 @@ function Footer() {
 }
 
 function SourcesPage() {
+  const sources = [
+    {
+      name: "ReliefWeb",
+      description: "Worldwide humanitarian and emergency-response job opportunities.",
+      url: "https://reliefweb.int/jobs",
+    },
+    {
+      name: "Akazi Rwanda",
+      description: "Job opportunities listed by organizations in Rwanda.",
+      url: "https://www.akazirwanda.rw/jobs",
+    },
+    {
+      name: "Devex",
+      description: "Development-sector opportunities available directly on Devex.",
+      url: "https://www.devex.com/jobs",
+    },
+  ];
+
   return (
-    <main className="not-found sources-page">
-      <p className="eyebrow-small">HOW JOBBRIDGE WORKS</p>
-      <h1>Clear sources. Direct applications.</h1>
-      <p>JobBridge helps you discover opportunities, then sends you to the hiring organization’s official portal to apply. Listings include source attribution and deadline information.</p>
-      <section className="source-directory" aria-labelledby="devex-source-title">
-        <p className="eyebrow-small">PARTNER JOB BOARDS</p>
-        <h2 id="devex-source-title">Explore Devex opportunities</h2>
-        <p>Browse development-sector roles on Devex. Check the original employer listing for current details and apply directly through its official portal.</p>
-        <a className="button button-primary" href="https://www.devex.com/jobs" target="_blank" rel="noopener noreferrer">
-          Visit Devex jobs <span aria-hidden="true">↗</span>
-        </a>
+    <main className="about-page">
+      <p className="eyebrow-small">ABOUT JOBBRIDGE</p>
+      <h1>Find meaningful work, all in one place.</h1>
+      <p className="about-intro">JobBridge brings opportunities together so you can discover roles from trusted job boards and apply through the organization’s official process.</p>
+      <section className="source-directory" aria-labelledby="job-sources-title">
+        <p className="eyebrow-small">OUR SOURCES</p>
+        <h2 id="job-sources-title">Where opportunities come from</h2>
+        <div className="source-directory-grid">
+          {sources.map((source) => (
+            <article className="source-provider" key={source.name}>
+              <h3>{source.name}</h3>
+              <p>{source.description}</p>
+              <a className="text-link" href={source.url} target="_blank" rel="noopener noreferrer">
+                Visit {source.name} <span aria-hidden="true">↗</span>
+              </a>
+            </article>
+          ))}
+        </div>
       </section>
-      <Link className="button button-secondary sources-browse-link" to="/">Browse JobBridge opportunities</Link>
+      <p className="about-note">JobBridge is an independent job discovery platform and is not affiliated with these source websites. Always confirm role details and deadlines with the hiring organization.</p>
+      <Link className="button button-secondary sources-browse-link" to="/">Browse opportunities</Link>
     </main>
   );
 }

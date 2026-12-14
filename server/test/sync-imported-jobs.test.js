@@ -99,4 +99,5 @@ test("refreshes the matching source record without changing its review status", 
   assert.doesNotMatch(statements[1], /status\s*=/i);
   assert.match(statements[1], /description = COALESCE/);
   assert.match(statements[1], /image_url = COALESCE/);
+  assert.match(statements[1], /summary LIKE 'Job listing published by/);
 });

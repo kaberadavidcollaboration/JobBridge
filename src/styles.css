@@ -184,8 +184,6 @@ h1, h2, h3, p { margin-top: 0; }
 .job-card-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .job-card-actions .button { min-height: 36px; padding: 0 12px; font-size: 10px; }
 .job-card-actions .button-primary { width: auto; }
-.source-attribution { display: inline-flex; align-items: center; gap: 5px; width: fit-content; color: var(--body); background: var(--surface-muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 8px; font-size: 9px; font-weight: 600; }
-.source-attribution[href]:hover { color: var(--blue); border-color: var(--blue-border); }
 .deadline { display: inline-block; color: var(--body); font-size: 10px; }
 .deadline-expired { color: var(--amber) !important; }
 .text-link { color: var(--blue); font-size: 11px; font-weight: 600; white-space: nowrap; }
@@ -242,14 +240,23 @@ h1, h2, h3, p { margin-top: 0; }
 .footer-inner .brand img { width: 138px; height: 40px; }
 .footer-inner p, .footer-inner > span { color: var(--muted); font-size: 10px; margin: 0; }
 .not-found { width: min(620px, calc(100% - 48px)); min-height: calc(100vh - 149px); margin: auto; padding: 100px 0; }
-.not-found .eyebrow-small { margin-bottom: 12px; }
+.not-found .eyebrow-small, .about-page .eyebrow-small { margin-bottom: 12px; }
 .not-found > p:not(.eyebrow-small) { color: var(--body); font-size: 14px; line-height: 1.7; margin: 12px 0 24px; }
 .not-found .button { width: auto; padding: 0 18px; }
+.about-page { width: min(900px, calc(100% - 48px)); min-height: calc(100vh - 149px); margin: auto; padding: 72px 0; }
+.about-page h1 { max-width: 700px; font-family: Manrope, sans-serif; color: var(--navy); font-size: clamp(32px, 5vw, 46px); line-height: 1.15; letter-spacing: -1.5px; margin: 0 0 14px; }
+.about-intro, .about-note { max-width: 680px; color: var(--body); font-size: 14px; line-height: 1.7; }
 .source-directory { margin: 30px 0 20px; padding: 22px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .source-directory .eyebrow-small { margin-bottom: 7px; }
 .source-directory h2 { color: var(--navy); font-size: 17px; margin: 0 0 8px; }
 .source-directory > p:not(.eyebrow-small) { color: var(--body); font-size: 12px; line-height: 1.6; margin-bottom: 17px; }
 .source-directory .button { gap: 8px; }
+.source-directory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 18px; }
+.source-provider { display: flex; flex-direction: column; align-items: flex-start; min-height: 170px; padding: 16px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-muted); }
+.source-provider h3 { color: var(--navy); font-size: 14px; margin: 0 0 7px; }
+.source-provider p { color: var(--body); font-size: 11px; line-height: 1.6; margin-bottom: 14px; }
+.source-provider .text-link { margin-top: auto; }
+.about-note { font-size: 11px; }
 .sources-browse-link { min-height: 39px; }
 .saved-shell { width: min(1160px, calc(100% - 48px)); min-height: calc(100vh - 149px); margin: auto; padding: 46px 0 70px; }
 .saved-heading { margin-bottom: 24px; }
@@ -402,7 +409,6 @@ h1, h2, h3, p { margin-top: 0; }
   .job-card h2 { font-size: 14px; }
   .job-meta { margin-left: 0; gap: 8px 12px; font-size: 9px; }
   .job-summary { margin-left: 0; font-size: 11px; }
-  .source-attribution { font-size: 8px; }
   .card-footer-info { gap: 8px; }
   .job-card-footer { align-items: flex-start; flex-direction: column; }
   .job-card-actions { width: 100%; }
@@ -410,6 +416,7 @@ h1, h2, h3, p { margin-top: 0; }
   .deadline { font-size: 9px; }
   .text-link { font-size: 10px; }
   .detail-shell { padding-top: 22px; }
+  .about-page { width: min(100% - 32px, 560px); padding: 42px 0; }
   .detail-grid { display: flex; flex-direction: column; gap: 25px; }
   .detail-sidebar { position: static; width: 100%; order: 2; }
   .detail-main { width: 100%; }

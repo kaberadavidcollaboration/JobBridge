@@ -175,7 +175,7 @@ export function normalizeReliefWebRssJob(item) {
     category: "Humanitarian",
     posted_at: Number.isNaN(postedDate.getTime()) ? new Date().toISOString() : postedDate.toISOString(),
     deadline_at: deadline && !Number.isNaN(deadline.getTime()) ? deadline.toISOString() : null,
-    summary: `Job listing published by ${organization} via ReliefWeb. See the linked source for details.`,
+    summary: "Review the role description and apply through the official listing.",
     description: htmlToText(description),
     image_url: httpsUrl(item.imageUrl),
     responsibilities: [],

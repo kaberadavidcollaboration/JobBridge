@@ -46,14 +46,18 @@ export async function syncImportedJobs({
         await dbPool.query(
           `UPDATE public.jobs
            SET deadline_at = $1, official_apply_url = $2, source_url = $3,
-               description = COALESCE($4, description),
-               image_url = COALESCE($5, image_url),
+               summary = CASE
+                 WHEN summary LIKE 'Job listing published by % via ReliefWeb. See the linked source for details.'
+                 THEN $4 ELSE summary END,
+               description = COALESCE($5, description),
+               image_url = COALESCE($6, image_url),
                updated_at = NOW()
-           WHERE id = $6`,
+           WHERE id = $7`,
           [
             job.deadline_at,
             job.official_apply_url,
             job.source_url,
+            job.summary,
             job.description ?? null,
             job.image_url ?? null,
             existing.id,
