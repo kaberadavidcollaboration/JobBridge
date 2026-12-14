@@ -2,8 +2,10 @@ import { Router } from "express";
 import { pool } from "../lib/db.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { slugifyJob, validateJobPayload } from "../lib/job-validation.js";
-import { getReliefWebAppname } from "../ingestion/config.js";
 import { syncReliefWebJobs } from "../ingestion/sync-reliefweb.js";
+import { syncAkaziJobs } from "../ingestion/akazi.js";
+import { findMatchingJob } from "../lib/job-deduplication.js";
+import { publishAllDraftJobs } from "../lib/job-publishing.js";
 
 const router = Router();
 const jobColumns = [
@@ -20,6 +22,8 @@ const jobColumns = [
   "posted_at",
   "deadline_at",
   "summary",
+  "description",
+  "image_url",
   "responsibilities",
   "qualifications",
   "official_apply_url",
@@ -40,7 +44,7 @@ function invalidPayload(res, errors) {
 
 function respondToDatabaseError(error, res, next) {
   if (error.code === "23505") {
-    return res.status(409).json({ error: "A job with this slug or source identifier already exists." });
+    return res.status(409).json({ error: "A duplicate job or source identifier already exists." });
   }
   return next(error);
 }
@@ -105,14 +109,18 @@ router.get("/manage", authenticate, requireRole("employer", "admin"), async (req
 });
 
 router.post("/ingest/reliefweb", authenticate, requireRole("admin"), async (_req, res) => {
-  if (!getReliefWebAppname()) {
-    return res.status(503).json({
-      error: "ReliefWeb import skipped: RELIEFWEB_APPNAME is missing or still a placeholder.",
-    });
-  }
-
   const result = await syncReliefWebJobs();
   return res.json({ message: "ReliefWeb import complete.", ...result });
+});
+
+router.post("/ingest/akazi", authenticate, requireRole("admin"), async (_req, res) => {
+  const result = await syncAkaziJobs();
+  return res.json({ message: "Akazi Rwanda import complete.", ...result });
+});
+
+router.post("/publish-all", authenticate, requireRole("admin"), async (_req, res) => {
+  const published = await publishAllDraftJobs();
+  return res.json({ message: "Eligible draft jobs published.", published });
 });
 
 router.get("/:slug", async (req, res) => {
@@ -142,10 +150,15 @@ router.post("/", authenticate, requireRole("employer", "admin"), async (req, res
     posted_at: new Date().toISOString(),
     responsibilities: data.responsibilities ?? [],
     qualifications: data.qualifications ?? [],
+    description: data.description ?? null,
+    image_url: data.image_url ?? null,
     source_url: data.source_url ?? null,
     status: req.auth.role === "admin" ? (data.status || "draft") : "draft",
     created_by: req.auth.id,
   };
+  if (await findMatchingJob(pool, valuesByColumn)) {
+    return res.status(409).json({ error: "A duplicate job with the same source URL or title and organization already exists." });
+  }
   const columns = jobColumns;
   const values = columns.map((column) => valuesByColumn[column] ?? null);
   const placeholders = columns.map((_, index) => `$${index + 1}`);
@@ -171,13 +184,18 @@ router.patch("/:slug", authenticate, requireRole("employer", "admin"), async (re
   }
 
   const { rows: existing } = await pool.query(
-    "SELECT created_by, status FROM public.jobs WHERE slug = $1",
+    `SELECT created_by, status, source_name, external_id, title, organization, source_url
+     FROM public.jobs WHERE slug = $1`,
     [req.params.slug],
   );
   if (existing.length === 0) return res.status(404).json({ error: "Job not found." });
   if (req.auth.role !== "admin" &&
       (existing[0].created_by !== req.auth.id || existing[0].status !== "draft")) {
     return res.status(403).json({ error: "Employers can only update their own draft jobs." });
+  }
+  const candidate = { ...existing[0], ...parsed.data };
+  if (await findMatchingJob(pool, candidate, { excludeSlug: req.params.slug })) {
+    return res.status(409).json({ error: "A duplicate job with the same source URL or title and organization already exists." });
   }
 
   const fields = Object.keys(parsed.data);

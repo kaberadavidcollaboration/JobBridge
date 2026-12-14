@@ -2,46 +2,39 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { syncReliefWebJobs } from "../src/ingestion/sync-reliefweb.js";
 
-const sourceJob = {
-  id: 456,
-  fields: {
-    title: "Rwanda Programme Officer",
-    url: "https://reliefweb.int/node/456",
-    country: [{ name: "Rwanda", iso3: "RWA" }],
-    city: [{ name: "Kigali" }],
-    source: [{ name: "Example Organization" }],
-    date: { created: "2026-12-01T10:00:00Z" },
-    how_to_apply: 'Apply at <a href="https://example.org/careers">Apply here</a>',
-  },
-};
+const feed = `<?xml version="1.0"?>
+<rss version="2.0"><channel><item>
+  <title>Rwanda Programme Officer</title>
+  <link>https://reliefweb.int/job/456/rwanda-programme-officer</link>
+  <guid isPermaLink="true">https://reliefweb.int/job/456/rwanda-programme-officer</guid>
+  <pubDate>Tue, 01 Dec 2026 10:00:00 +0000</pubDate>
+  <description>&lt;div class="tag country"&gt;Country: Rwanda&lt;/div&gt;&lt;div class="tag source"&gt;Organization: Example Organization&lt;/div&gt;</description>
+</item></channel></rss>`;
 
-test("upserts matching source IDs as drafts without changing reviewed status on updates", async () => {
+test("imports Rwanda RSS listings as drafts through shared deduplication", async () => {
   const queries = [];
   const result = await syncReliefWebJobs({
-    appname: "approved-jobbridge",
-    dbPool: { query: async (...args) => { queries.push(args); return { rowCount: 1 }; } },
-    fetchImpl: async () => ({
-      ok: true,
-      json: async () => ({ data: [sourceJob], count: 1, totalCount: 1 }),
-    }),
+    dbPool: {
+      query: async (...args) => {
+        queries.push(args);
+        if (args[0].startsWith("SELECT")) return { rows: [] };
+        return { rows: [{ id: "new-job" }] };
+      },
+    },
+    fetchFeed: async () => feed,
   });
 
-  assert.deepEqual(result, { fetched: 1, imported: 1, skipped: 0 });
-  assert.equal(queries.length, 1);
-  assert.match(queries[0][0], /ON CONFLICT \(source_name, external_id\) DO UPDATE/);
-  assert.match(queries[0][0], /'draft'/);
-  assert.doesNotMatch(queries[0][0].split("DO UPDATE SET")[1], /status\s*=/i);
+  assert.deepEqual(result, { fetched: 1, imported: 1, skipped: 0, imagesFound: 0 });
+  assert.equal(queries.length, 2);
+  assert.match(queries[0][0], /LOWER\(BTRIM\(source_url\)\)/);
+  assert.match(queries[0][0], /organization/);
+  assert.match(queries[1][0], /ON CONFLICT DO NOTHING/);
+  assert.equal(queries[1][1].at(-1), "draft");
 });
 
-test("does not fetch when the approved appname is absent", async () => {
-  let fetchCalled = false;
-  await assert.rejects(
-    syncReliefWebJobs({
-      appname: "",
-      fetchImpl: async () => { fetchCalled = true; },
-      dbPool: { query: async () => assert.fail("must not write without appname") },
-    }),
-    (error) => error.status === 503 && /RELIEFWEB_APPNAME/.test(error.message),
-  );
-  assert.equal(fetchCalled, false);
+test("does not write jobs when the RSS request fails", async () => {
+  await assert.rejects(syncReliefWebJobs({
+    fetchFeed: async () => { throw new Error("HTTP 403"); },
+    dbPool: { query: async () => assert.fail("must not write without a valid feed") },
+  }), /HTTP 403/);
 });

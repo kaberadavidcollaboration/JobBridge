@@ -11,13 +11,6 @@ export function startReliefWebScheduler({
   const config = getIngestionConfig(env);
   if (!config.enabled) {
     logger.info("ReliefWeb scheduler disabled; set INGEST_ENABLED=true to enable scheduled imports.");
-    if (!config.appname) {
-      logger.info("ReliefWeb import skipped: RELIEFWEB_APPNAME is missing or still a placeholder.");
-    }
-    return async () => {};
-  }
-  if (!config.appname) {
-    logger.warn("ReliefWeb import skipped: RELIEFWEB_APPNAME is missing or still a placeholder.");
     return async () => {};
   }
 
@@ -30,7 +23,7 @@ export function startReliefWebScheduler({
 
     activeRun = (async () => {
       try {
-        const result = await runImport({ appname: config.appname });
+        const result = await runImport();
         logger.info(`ReliefWeb import complete: ${result.imported} imported or updated; ${result.skipped} skipped.`);
       } catch (error) {
         logger.error(`ReliefWeb import failed: ${error.message}`);

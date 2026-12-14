@@ -17,6 +17,7 @@ const stringLimits = {
   contract_type: 100,
   category: 120,
   summary: 5_000,
+  description: 20_000,
   source_name: 180,
   external_id: 255,
   dedup_hash: 255,
@@ -29,6 +30,7 @@ const allowedFields = new Set([
   ...arrayFields,
   "official_apply_url",
   "source_url",
+  "image_url",
   "deadline_at",
   "status",
 ]);
@@ -81,6 +83,14 @@ export function validateJobPayload(input, { partial = false, allowSlug = true } 
       data[field] = null;
       continue;
     }
+    if (field === "description") {
+      if (typeof value !== "string" || value.length > stringLimits[field]) {
+        errors.push(`description must be a string of at most ${stringLimits[field]} characters.`);
+        continue;
+      }
+      data[field] = value.trim();
+      continue;
+    }
     if (typeof value !== "string" || value.trim().length === 0 || value.length > stringLimits[field]) {
       errors.push(`${field} must be a non-empty string of at most ${stringLimits[field]} characters.`);
       continue;
@@ -104,6 +114,16 @@ export function validateJobPayload(input, { partial = false, allowSlug = true } 
       errors.push(`${field} must be a valid HTTPS URL.`);
     } else {
       data[field] = value;
+    }
+  }
+
+  if (input.image_url !== undefined) {
+    if (input.image_url === null || input.image_url === "") {
+      data.image_url = null;
+    } else if (typeof input.image_url !== "string" || !isHttpsUrl(input.image_url)) {
+      errors.push("image_url must be a valid HTTPS URL or null.");
+    } else {
+      data.image_url = input.image_url;
     }
   }
 

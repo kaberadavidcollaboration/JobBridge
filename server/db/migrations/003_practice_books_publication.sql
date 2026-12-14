@@ -1,0 +1,2 @@
+ALTER TABLE public.practice_books
+  ADD COLUMN is_public BOOLEAN NOT NULL DEFAULT FALSE;

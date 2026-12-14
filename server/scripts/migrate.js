@@ -9,7 +9,7 @@ if (!process.env.DATABASE_URL) {
 const { Pool } = pg;
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: true },
+  ssl: { rejectUnauthorized: true },
   max: 1,
   connectionTimeoutMillis: 5_000,
 });

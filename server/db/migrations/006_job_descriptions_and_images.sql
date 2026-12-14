@@ -1,0 +1,3 @@
+ALTER TABLE public.jobs
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS image_url TEXT;

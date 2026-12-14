@@ -42,6 +42,9 @@ app.use((error, _req, res, _next) => {
     : 500;
   return res.status(status).json({
     error: status === 500 ? "Internal server error." : error.message,
+    ...(status === 500 && process.env.NODE_ENV !== "production"
+      ? { detail: error.message }
+      : {}),
   });
 });
 

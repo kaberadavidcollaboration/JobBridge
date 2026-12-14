@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getIngestionConfig, getReliefWebAppname } from "../src/ingestion/config.js";
+import { getIngestionConfig } from "../src/ingestion/config.js";
 import { startReliefWebScheduler } from "../src/ingestion/scheduler.js";
 
 test("ingestion is disabled by default and uses a six-hour interval", () => {
@@ -8,14 +8,7 @@ test("ingestion is disabled by default and uses a six-hour interval", () => {
     enabled: false,
     intervalHours: 6,
     intervalMs: 21_600_000,
-    appname: null,
   });
-});
-
-test("missing and placeholder appnames are not accepted", () => {
-  assert.equal(getReliefWebAppname({}), null);
-  assert.equal(getReliefWebAppname({ RELIEFWEB_APPNAME: "your-approved-reliefweb-appname" }), null);
-  assert.equal(getReliefWebAppname({ RELIEFWEB_APPNAME: "approved-jobbridge-prod" }), "approved-jobbridge-prod");
 });
 
 test("validates the configured interval", () => {
@@ -39,22 +32,29 @@ test("scheduler stays off by default and logs a clear disabled message", async (
   await stop();
   assert.equal(runs, 0);
   assert.ok(messages.some((message) => /INGEST_ENABLED=true/.test(message)));
-  assert.ok(messages.some((message) => /RELIEFWEB_APPNAME is missing or still a placeholder/.test(message)));
 });
 
-test("scheduler skips enabled runs without an approved appname", async () => {
-  const messages = [];
+test("scheduler can import the RSS feed without an API appname", async () => {
   let runs = 0;
+  let scheduledCallback;
   const stop = startReliefWebScheduler({
-    env: { INGEST_ENABLED: "true", RELIEFWEB_APPNAME: "your-approved-reliefweb-appname" },
-    logger: { info: () => {}, warn: (message) => messages.push(message), error: () => {} },
-    runImport: async () => { runs += 1; },
-    setIntervalImpl: () => { throw new Error("must not schedule without appname"); },
+    env: { INGEST_ENABLED: "true" },
+    logger: { info: () => {}, warn: () => {}, error: () => {} },
+    runImport: async (...args) => {
+      assert.deepEqual(args, []);
+      runs += 1;
+      return { imported: 0, skipped: 0 };
+    },
+    setIntervalImpl: (callback) => {
+      scheduledCallback = callback;
+      return "timer";
+    },
+    clearIntervalImpl: (timer) => assert.equal(timer, "timer"),
   });
 
   await stop();
-  assert.equal(runs, 0);
-  assert.match(messages[0], /RELIEFWEB_APPNAME is missing or still a placeholder/);
+  assert.equal(runs, 1);
+  assert.equal(typeof scheduledCallback, "function");
 });
 
 test("scheduler imports immediately and repeats at the configured interval", async () => {
@@ -65,11 +65,10 @@ test("scheduler imports immediately and repeats at the configured interval", asy
     env: {
       INGEST_ENABLED: "true",
       INGEST_INTERVAL_HOURS: "2",
-      RELIEFWEB_APPNAME: "approved-jobbridge",
     },
     logger: { info: () => {}, warn: () => {}, error: () => {} },
-    runImport: async ({ appname }) => {
-      assert.equal(appname, "approved-jobbridge");
+    runImport: async (...args) => {
+      assert.deepEqual(args, []);
       runs += 1;
       return { imported: 0, skipped: 0 };
     },

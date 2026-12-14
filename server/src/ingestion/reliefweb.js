@@ -94,7 +94,8 @@ export function normalizeReliefWebJob(item) {
   const id = String(item.id);
 
   return {
-    slug: `${slugifyJob(`${title} reliefweb ${id}`)}`.slice(0, 180),
+    // Shorten the title first so the unique ID is never cut off.
+    slug: `${slugifyJob(title).slice(0, 140).replace(/-$/, "")}-${slugifyJob(`reliefweb ${id}`)}`,
     source_name: "ReliefWeb API",
     external_id: id,
     dedup_hash: `reliefweb:${id}`,
@@ -145,6 +146,11 @@ export async function fetchRwandaReliefWebJobs({
         filter: { field: "country.name.exact", value: "Rwanda" },
         fields: {
           include: [
+            "title",
+            "url",
+            "source.name",
+            "date.created",
+            "date.closing",
             "country.iso3",
             "city.name",
             "type.name",

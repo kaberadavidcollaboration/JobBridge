@@ -165,6 +165,7 @@ h1, h2, h3, p { margin-top: 0; }
 .job-card:hover { border-color: var(--muted); }
 .job-card-top { display: flex; align-items: flex-start; gap: 12px; }
 .organization-mark { flex: 0 0 38px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 8px; color: var(--blue); background: var(--blue-tint); font-family: Manrope, sans-serif; font-size: 17px; font-weight: 800; }
+.organization-image { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 8px; object-fit: cover; background: var(--surface-muted); }
 .job-card-heading { flex: 1; min-width: 0; }
 .organization-name { color: var(--body); font-size: 11px; margin: 1px 0 4px; }
 .job-card h2 { color: var(--navy); font-size: 16px; letter-spacing: -.25px; margin: 0; line-height: 1.35; }
@@ -196,6 +197,7 @@ h1, h2, h3, p { margin-top: 0; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 54px; align-items: start; }
 .detail-org-row { display: flex; align-items: center; gap: 12px; margin-bottom: 19px; }
 .organization-mark-large { width: 45px; height: 45px; flex-basis: 45px; font-size: 20px; }
+.organization-image-large { width: 45px; height: 45px; flex-basis: 45px; }
 .detail-org-row .organization-name { margin-bottom: 6px; font-weight: 600; }
 .detail-main h1, .not-found h1 { font-family: Manrope, sans-serif; color: var(--navy); font-size: clamp(29px, 4vw, 39px); line-height: 1.2; letter-spacing: -1.3px; margin: 0 0 14px; }
 .detail-meta { display: flex; gap: 17px; flex-wrap: wrap; color: var(--body); font-size: 11px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
@@ -204,6 +206,7 @@ h1, h2, h3, p { margin-top: 0; }
 .detail-section h2 { color: var(--navy); font-size: 16px; margin: 0 0 10px; }
 .detail-section p, .detail-section li { color: var(--body); font-size: 13px; line-height: 1.75; }
 .detail-section p { margin: 0; }
+.detail-section .job-description { white-space: pre-line; }
 .detail-section ul { padding-left: 19px; margin: 0; }
 .detail-section li { padding-left: 3px; margin-bottom: 6px; }
 .detail-section li::marker { color: #94a3b8; }
@@ -274,6 +277,21 @@ h1, h2, h3, p { margin-top: 0; }
 .dashboard-message-error { border-color: var(--amber); background: var(--amber-tint); color: var(--navy); }
 .dashboard-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dashboard-list-heading > span { color: var(--muted); font-size: 10px; }
+.dashboard-list-heading h2 { margin: 0; }
+.dashboard-ingest-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.job-skeleton-list { display: grid; gap: 14px; }
+.job-card-skeleton { display: grid; gap: 14px; min-height: 185px; }
+.job-card-skeleton .job-card-top { justify-content: flex-start; }
+.skeleton-block, .skeleton-line { display: block; border-radius: 5px; background: linear-gradient(90deg, var(--surface-hover) 25%, var(--surface-muted) 50%, var(--surface-hover) 75%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; }
+.skeleton-logo { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 8px; }
+.skeleton-line { height: 10px; }
+.skeleton-line-short { width: 38%; }
+.skeleton-line-title { width: min(72%, 340px); height: 16px; }
+.skeleton-line-meta { width: 55%; }
+.skeleton-line-summary { width: 90%; height: 27px; }
+.skeleton-line-footer { width: 32%; margin-top: auto; }
+@keyframes skeleton-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-block, .skeleton-line { animation: none; } }
 .dashboard-job-list { display: grid; }
 .dashboard-job { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border-soft); }
 .dashboard-job h3 { font-size: 12px; margin: 0 0 4px; }
@@ -356,6 +374,8 @@ h1, h2, h3, p { margin-top: 0; }
   .dashboard-stat strong { font-size: 21px; }
   .dashboard-panel { padding: 15px; }
   .dashboard-form { grid-template-columns: 1fr; gap: 12px; }
+  .dashboard-ingest-actions { width: 100%; }
+  .dashboard-ingest-actions .dashboard-button { flex: 1; }
   .dashboard-form-wide { grid-column: auto; }
   .dashboard-job { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   .dashboard-job-actions { grid-column: 1 / -1; justify-content: flex-end; }

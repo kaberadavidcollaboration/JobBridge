@@ -44,3 +44,23 @@ test("rejects empty partial updates", () => {
   assert.equal(result.data, null);
   assert.ok(result.errors.some((error) => error.includes("At least one field")));
 });
+
+test("validates optional job descriptions and HTTPS image URLs", () => {
+  const result = validateJobPayload({
+    ...validJob,
+    description: " Full job details ",
+    image_url: "https://example.org/image.jpg",
+  });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.data.description, "Full job details");
+  assert.equal(result.data.image_url, "https://example.org/image.jpg");
+
+  const invalid = validateJobPayload({
+    ...validJob,
+    description: "x".repeat(20_001),
+    image_url: "http://example.org/image.jpg",
+  });
+  assert.equal(invalid.data, null);
+  assert.ok(invalid.errors.some((error) => error.includes("description")));
+  assert.ok(invalid.errors.some((error) => error.includes("image_url")));
+});

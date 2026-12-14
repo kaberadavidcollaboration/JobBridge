@@ -1,11 +1,3 @@
-const placeholderAppnamePattern = /^(?:your[-_]|replace[-_]|placeholder|todo|pending|<)|(?:your-approved-reliefweb-appname)/i;
-
-export function getReliefWebAppname(env = process.env) {
-  const appname = env.RELIEFWEB_APPNAME?.trim();
-  if (!appname || placeholderAppnamePattern.test(appname)) return null;
-  return appname;
-}
-
 export function getIngestionConfig(env = process.env) {
   const intervalValue = env.INGEST_INTERVAL_HOURS?.trim();
   const intervalHours = intervalValue ? Number(intervalValue) : 6;
@@ -20,6 +12,5 @@ export function getIngestionConfig(env = process.env) {
     enabled: env.INGEST_ENABLED?.trim().toLowerCase() === "true",
     intervalHours,
     intervalMs,
-    appname: getReliefWebAppname(env),
   };
 }

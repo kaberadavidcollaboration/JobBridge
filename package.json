@@ -10,6 +10,9 @@
     "api:dev": "npm --prefix server run dev",
     "api:start": "npm --prefix server start",
     "api:migrate": "npm --prefix server run db:migrate",
+    "api:migrate:practice-books-removal": "npm --prefix server run db:migrate:practice-books-removal",
+    "api:migrate:job-deduplication": "npm --prefix server run db:migrate:job-deduplication",
+    "api:migrate:job-content": "npm --prefix server run db:migrate:job-content",
     "api:test": "npm --prefix server test"
   },
   "dependencies": {

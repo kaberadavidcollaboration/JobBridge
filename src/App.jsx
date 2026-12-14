@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, fetchReliefWebJobsNow, getJob, getJobs, getManagedJobs, updateJob } from "./lib/api.js";
+import { createJob, deleteJob, fetchAkaziJobsNow, fetchReliefWebJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
-
-const locations = ["All Rwanda", "Kigali", "Field / Districts", "Remote"];
 
 function Brand() {
   return (
@@ -82,7 +80,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn })
         </nav>
         <div className="sidebar-promo">
           <span className="sidebar-promo-mark" aria-hidden="true">✦</span>
-          <div className="sidebar-label"><strong>Find work that matters</strong><p>Verified opportunities across Rwanda.</p></div>
+          <div className="sidebar-label"><strong>Find work that matters</strong><p>Verified opportunities around the world.</p></div>
         </div>
         {isLoggedIn
           ? <SignOutButton className="sidebar-login-link sidebar-signout" onMobileClose={onMobileClose} />
@@ -195,6 +193,24 @@ function ApplyLink({ job, className = "button button-primary" }) {
   );
 }
 
+function OrganizationImage({ job, large = false }) {
+  const [failed, setFailed] = useState(false);
+  const markClass = `organization-mark${large ? " organization-mark-large" : ""}`;
+  if (job.image_url && !failed) {
+    return (
+      <img
+        className={`organization-image${large ? " organization-image-large" : ""}`}
+        src={job.image_url}
+        alt=""
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return <div className={markClass} aria-hidden="true">{job.organization.slice(0, 1)}</div>;
+}
+
 function JobCard({ job }) {
   const [saved, setSaved] = useState(() => getSavedJobs().includes(job.slug));
   const toggleSaved = () => {
@@ -204,7 +220,7 @@ function JobCard({ job }) {
   return (
     <article className="job-card">
       <div className="job-card-top">
-        <div className="organization-mark" aria-hidden="true">{job.organization.slice(0, 1)}</div>
+        <OrganizationImage job={job} />
         <div className="job-card-heading">
           <p className="organization-name">{job.organization}</p>
           <h2><Link to={`/jobs/${job.slug}`}>{job.title}</Link></h2>
@@ -233,6 +249,23 @@ function JobCard({ job }) {
         </div>
         <Link className="text-link" to={`/jobs/${job.slug}`}>View details <span aria-hidden="true">→</span></Link>
       </div>
+    </article>
+  );
+}
+
+function JobCardSkeleton() {
+  return (
+    <article className="job-card job-card-skeleton" aria-hidden="true">
+      <div className="job-card-top">
+        <span className="skeleton-block skeleton-logo" />
+        <div className="job-card-heading">
+          <span className="skeleton-line skeleton-line-short" />
+          <span className="skeleton-line skeleton-line-title" />
+        </div>
+      </div>
+      <div className="skeleton-line skeleton-line-meta" />
+      <div className="skeleton-line skeleton-line-summary" />
+      <div className="skeleton-line skeleton-line-footer" />
     </article>
   );
 }
@@ -267,11 +300,12 @@ function FilterPanel({ organization, setOrganization, contract, setContract, org
 function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
-  const [location, setLocation] = useState("All Rwanda");
+  const [location, setLocation] = useState("All locations");
   const [organization, setOrganization] = useState("");
   const [contract, setContract] = useState("");
   const [sort, setSort] = useState("newest");
   const organizations = [...new Set(jobs.map((job) => job.organization))].sort();
+  const locations = ["All locations", ...new Set(jobs.map((job) => job.location_type).filter(Boolean))];
   const visibleJobs = useMemo(() => {
     const search = query.trim().toLowerCase();
     return jobs
@@ -283,7 +317,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
             : true;
         const matchesSearch = !search || [job.title, job.organization, job.category, job.summary]
           .some((value) => value.toLowerCase().includes(search));
-        const matchesLocation = location === "All Rwanda" || job.location_type === location;
+        const matchesLocation = location === "All locations" || job.location_type === location;
         return matchesMenu && matchesSearch && matchesLocation &&
           (!organization || job.organization === organization) &&
           (!contract || job.contract_type === contract) && !isExpired(job);
@@ -298,8 +332,8 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
       <section className="hero">
         <div className="hero-inner">
           <p className="eyebrow"><span className="eyebrow-star">✦</span> YOUR NEXT OPPORTUNITY STARTS HERE</p>
-          <h1>Good work.<br /><span>Closer to home.</span></h1>
-          <p className="hero-copy">Discover meaningful opportunities with trusted organizations in Rwanda.</p>
+          <h1>Good work.<br /><span>Anywhere.</span></h1>
+          <p className="hero-copy">Discover meaningful opportunities with trusted organizations around the world.</p>
         </div>
       </section>
 
@@ -327,7 +361,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
           <section className="results" aria-labelledby="results-title">
             <div className="results-heading">
               <div>
-                <p className="eyebrow-small">OPPORTUNITIES ACROSS RWANDA</p>
+                <p className="eyebrow-small">OPPORTUNITIES AROUND THE WORLD</p>
                 <h2 id="results-title">
                   {menuMode === "internships" ? "Internship opportunities" : menuMode === "graduate" ? "Graduate opportunities" : "Find your next role"}
                 </h2>
@@ -344,7 +378,9 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
             </div>
             <div className="job-list">
               {loading
-                ? <p className="api-message" role="status">Loading opportunities…</p>
+                ? <div className="job-skeleton-list" role="status" aria-label="Loading job listings">
+                    {Array.from({ length: 4 }, (_, index) => <JobCardSkeleton key={index} />)}
+                  </div>
                 : jobsError
                   ? <p className="api-message" role="alert">Could not load opportunities: {jobsError}</p>
                   : visibleJobs.length
@@ -404,7 +440,7 @@ function JobDetailPage() {
         <div className="detail-grid">
           <article className="detail-main">
             <div className="detail-org-row">
-              <div className="organization-mark organization-mark-large" aria-hidden="true">{job.organization.slice(0, 1)}</div>
+              <OrganizationImage job={job} large />
               <div><p className="organization-name">{job.organization}</p><SourceTag>{job.source_name}</SourceTag></div>
             </div>
             <h1>{job.title}</h1>
@@ -416,6 +452,12 @@ function JobDetailPage() {
               <h2>About the role</h2>
               <p>{job.summary}</p>
             </section>
+            {job.description && (
+              <section className="detail-section">
+                <h2>Full job description</h2>
+                <p className="job-description">{job.description}</p>
+              </section>
+            )}
             <section className="detail-section">
               <h2>Responsibilities</h2>
               <ul>{job.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -457,7 +499,7 @@ function Footer() {
     <footer className="site-footer">
       <div className="footer-inner">
         <Brand />
-        <p>Connecting Rwanda to meaningful work.</p>
+        <p>Connecting people to meaningful work.</p>
         <span>© {new Date().getFullYear()} JobBridge</span>
       </div>
     </footer>
@@ -795,6 +837,8 @@ const emptyJobForm = {
   contract_type: "",
   category: "",
   summary: "",
+  description: "",
+  image_url: "",
   official_apply_url: "",
   source_name: "Employer submission",
   source_url: "",
@@ -871,6 +915,8 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [editingSlug, setEditingSlug] = useState("");
   const [saving, setSaving] = useState(false);
   const [fetchingJobs, setFetchingJobs] = useState(false);
+  const [fetchingAkaziJobs, setFetchingAkaziJobs] = useState(false);
+  const [publishingJobs, setPublishingJobs] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const isAdmin = user?.role === "admin";
@@ -926,6 +972,8 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       contract_type: form.contract_type,
       category: form.category,
       summary: form.summary,
+      description: form.description,
+      image_url: form.image_url.trim() || null,
       official_apply_url: form.official_apply_url,
       source_name: form.source_name.trim() || "Employer submission",
       source_url: form.source_url.trim() || null,
@@ -974,11 +1022,51 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       const result = await fetchReliefWebJobsNow();
       const refreshedJobs = await getManagedJobs();
       setManagedJobs(refreshedJobs);
-      setNotice(`ReliefWeb fetch complete: ${result.imported} imported or updated; ${result.skipped} skipped.`);
+      setNotice(`ReliefWeb RSS fetch complete: ${result.imported} imported or updated; ${result.skipped} skipped; ${result.imagesFound} image${result.imagesFound === 1 ? "" : "s"} found.`);
     } catch (error) {
       setDashboardError(error.message);
     } finally {
       setFetchingJobs(false);
+    }
+  };
+
+  const handleFetchAkaziJobsNow = async () => {
+    setFetchingAkaziJobs(true);
+    setDashboardError("");
+    setNotice("");
+    try {
+      const result = await fetchAkaziJobsNow();
+      const refreshedJobs = await getManagedJobs();
+      setManagedJobs(refreshedJobs);
+      setNotice(`Akazi Rwanda fetch complete: ${result.imported} imported or updated; ${result.skipped} duplicates or invalid listings skipped.`);
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      setFetchingAkaziJobs(false);
+    }
+  };
+
+  const handlePublishAllDrafts = async () => {
+    const eligibleDrafts = managedJobs.filter((job) =>
+      job.status === "draft" && !isExpired(job),
+    ).length;
+    if (!eligibleDrafts) {
+      setNotice("There are no unexpired draft listings to publish.");
+      return;
+    }
+    if (!window.confirm(`Publish all ${eligibleDrafts} unexpired draft listings across every source?`)) return;
+
+    setPublishingJobs(true);
+    setDashboardError("");
+    setNotice("");
+    try {
+      const result = await publishAllDraftJobsNow();
+      setManagedJobs(await getManagedJobs());
+      setNotice(`${result.published} draft listing${result.published === 1 ? "" : "s"} published.`);
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      setPublishingJobs(false);
     }
   };
 
@@ -1035,9 +1123,17 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           <p className="dashboard-copy">Signed in as {user.email} · {user.role}</p>
         </div>
         {isAdmin && (
-          <button className="button button-primary dashboard-button" type="button" onClick={handleFetchJobsNow} disabled={fetchingJobs}>
-            {fetchingJobs ? "Fetching jobs…" : "Fetch jobs now"}
-          </button>
+          <div className="dashboard-ingest-actions">
+            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchJobsNow} disabled={fetchingJobs}>
+              {fetchingJobs ? "Fetching ReliefWeb RSS…" : "Fetch ReliefWeb RSS jobs"}
+            </button>
+            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchAkaziJobsNow} disabled={fetchingAkaziJobs}>
+              {fetchingAkaziJobs ? "Fetching Akazi jobs…" : "Fetch Akazi Rwanda jobs"}
+            </button>
+            <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={publishingJobs || fetchingJobs || fetchingAkaziJobs}>
+              {publishingJobs ? "Publishing drafts…" : "Publish all drafts"}
+            </button>
+          </div>
         )}
       </div>
       {dashboardError && <p className="dashboard-message dashboard-message-error" role="alert">{dashboardError}</p>}
@@ -1063,6 +1159,8 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           <label>Source name<input name="source_name" value={form.source_name} onChange={updateForm} maxLength="180" /></label>
           <label>Source URL<input name="source_url" type="url" value={form.source_url || ""} onChange={updateForm} /></label>
           <label className="dashboard-form-wide">Summary<textarea name="summary" value={form.summary} onChange={updateForm} maxLength="5000" rows="4" required /></label>
+          <label className="dashboard-form-wide">Full job description<textarea name="description" value={form.description || ""} onChange={updateForm} maxLength="20000" rows="8" /></label>
+          <label className="dashboard-form-wide">Image URL<input name="image_url" type="url" value={form.image_url || ""} onChange={updateForm} placeholder="https://…" /></label>
           <label>Responsibilities<textarea name="responsibilities" value={form.responsibilities} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
           <label>Qualifications<textarea name="qualifications" value={form.qualifications} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
           {isAdmin && (

@@ -29,7 +29,11 @@ async function request(path, { method = "GET", body } = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(payload?.error || `API request failed (HTTP ${response.status}).`);
+    const details = Array.isArray(payload?.details) ? payload.details.join(" ") : payload?.detail;
+    const message = [payload?.error || payload?.message, details]
+      .filter((part) => typeof part === "string" && part.trim())
+      .join(" ");
+    throw new Error(message || `API request failed (HTTP ${response.status}).`);
   }
   return payload;
 }
@@ -52,6 +56,14 @@ export async function getManagedJobs() {
 
 export async function fetchReliefWebJobsNow() {
   return request("/jobs/ingest/reliefweb", { method: "POST" });
+}
+
+export async function fetchAkaziJobsNow() {
+  return request("/jobs/ingest/akazi", { method: "POST" });
+}
+
+export async function publishAllDraftJobsNow() {
+  return request("/jobs/publish-all", { method: "POST" });
 }
 
 export async function getJob(slug) {
