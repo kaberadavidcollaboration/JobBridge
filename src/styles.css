@@ -3,7 +3,7 @@
 :root {
   font-family: "DM Sans", sans-serif;
   color: #0f294a;
-  background: #fff;
+  background: var(--page);
   color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -14,7 +14,7 @@
   --navy: #0f294a;
   --body: #475569;
   --muted: #64748b;
-  --border: #e2e8f0;
+  --border: #dce2dc;
   --blue: #1d4ed8;
   --blue-hover: #1e40af;
   --blue-tint: #eff6ff;
@@ -22,11 +22,11 @@
   --green-tint: #ecfdf5;
   --amber: #d97706;
   --amber-tint: #fef3c7;
-  --page: #fff;
-  --surface: #fff;
-  --surface-muted: #f8fafc;
-  --surface-hover: #eef2f6;
-  --border-soft: #f1f5f9;
+  --page: #f4f5f3;
+  --surface: #fafbf9;
+  --surface-muted: #eff1ee;
+  --surface-hover: #e6e9e6;
+  --border-soft: #e8ece9;
   --blue-border: #bfdbfe;
   --danger: #b91c1c;
   --danger-tint: #fef2f2;
