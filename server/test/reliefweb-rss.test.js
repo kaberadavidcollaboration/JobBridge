@@ -63,19 +63,17 @@ test("attaches safe page image URLs and ignores non-HTTPS image URLs", async () 
     normalizeReliefWebRssJob(withImage[0]).image_url,
     "https://reliefweb.int/sites/default/files/image.jpg",
   );
-  assert.equal(normalizeReliefWebRssJob(withImage[1]).image_url, null);
+  assert.equal(normalizeReliefWebRssJob(withImage[1]), null);
 });
 
 test("normalizes jobs outside Rwanda using the feed country as their location", () => {
   const job = normalizeReliefWebRssJob(parseReliefWebRss(feed)[1]);
-  assert.equal(job.location, "Uganda");
-  assert.equal(job.location_type, "Uganda");
+  assert.equal(job, null);
 });
 
-test("keeps worldwide listings even when the feed omits country metadata", () => {
+test("excludes worldwide listings when the feed omits Rwanda metadata", () => {
   const job = normalizeReliefWebRssJob(parseReliefWebRss(feed)[2]);
-  assert.equal(job.location, "International");
-  assert.equal(job.location_type, "International");
+  assert.equal(job, null);
 });
 
 test("uses the source page when the feed has no explicit application link", () => {

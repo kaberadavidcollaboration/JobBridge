@@ -91,7 +91,28 @@ function getCountry(item) {
     const value = stripHtml(countryTag[1]).replace(/^Country:\s*/i, "").trim();
     if (value) return value;
   }
+
+  const categoryCountry = (item.categories || []).find((category) =>
+    /\b(?:rwanda|uganda|kenya|tanzania|burundi|dr congo|drc|international)\b/i.test(category),
+  );
+  if (categoryCountry) return stripHtml(categoryCountry);
+
   return null;
+}
+
+export function isRwandaReliefWebJob(item) {
+  if (!item) return false;
+  const country = getCountry(item);
+  if (country) {
+    return /^rwanda$/i.test(stripHtml(country).replace(/\s+/g, " ").trim());
+  }
+
+  const text = [
+    item.title,
+    item.description,
+    ...(item.categories || []),
+  ].filter(Boolean).join(" ");
+  return /\bRwanda\b/i.test(stripHtml(text));
 }
 
 function labelValue(description, labelPattern) {
@@ -141,6 +162,7 @@ export function parseReliefWebRss(xml) {
 
 export function normalizeReliefWebRssJob(item) {
   if (!item || typeof item.title !== "string" || !item.title.trim()) return null;
+  if (!isRwandaReliefWebJob(item)) return null;
 
   const sourceUrl = httpsUrl(item.link || item.guid, true);
   if (!sourceUrl) return null;

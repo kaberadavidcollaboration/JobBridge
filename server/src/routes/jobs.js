@@ -2,8 +2,10 @@ import { Router } from "express";
 import { pool } from "../lib/db.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { slugifyJob, validateJobPayload } from "../lib/job-validation.js";
-import { syncReliefWebJobs } from "../ingestion/sync-reliefweb.js";
+import { syncReliefWebApiJobs } from "../ingestion/sync-reliefweb-api.js";
 import { syncAkaziJobs } from "../ingestion/akazi.js";
+import { syncImyanyaJobs } from "../ingestion/sync-imyanya.js";
+import { syncReliefWebRssJobs } from "../ingestion/sync-reliefweb-rss.js";
 import { findMatchingJob } from "../lib/job-deduplication.js";
 import { publishAllDraftJobs } from "../lib/job-publishing.js";
 
@@ -109,8 +111,8 @@ router.get("/manage", authenticate, requireRole("employer", "admin"), async (req
 });
 
 router.post("/ingest/reliefweb", authenticate, requireRole("admin"), async (_req, res) => {
-  const result = await syncReliefWebJobs();
-  return res.json({ message: "ReliefWeb import complete.", ...result });
+  const result = await syncReliefWebApiJobs();
+  return res.json({ message: "ReliefWeb API import complete.", ...result });
 });
 
 router.post("/ingest/akazi", authenticate, requireRole("admin"), async (_req, res) => {
@@ -118,6 +120,15 @@ router.post("/ingest/akazi", authenticate, requireRole("admin"), async (_req, re
   return res.json({ message: "Akazi Rwanda import complete.", ...result });
 });
 
+router.post("/ingest/imyanya", authenticate, requireRole("admin"), async (_req, res) => {
+  const result = await syncImyanyaJobs();
+  return res.json({ message: "Imyanya RSS import complete.", ...result });
+});
+
+router.post("/ingest/reliefweb-rss", authenticate, requireRole("admin"), async (_req, res) => {
+  const result = await syncReliefWebRssJobs();
+  return res.json({ message: "ReliefWeb RSS import complete.", ...result });
+});
 router.post("/publish-all", authenticate, requireRole("admin"), async (_req, res) => {
   const published = await publishAllDraftJobs();
   return res.json({ message: "Eligible draft jobs published.", published });

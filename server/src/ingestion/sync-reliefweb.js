@@ -10,15 +10,18 @@ export async function syncReliefWebJobs({
   fetchFeed,
 } = {}) {
   const sourceJobs = await fetchReliefWebRssJobs({ fetchFeed });
+  const rwandaJobs = sourceJobs.filter((job) =>
+    normalizeReliefWebRssJob(job) !== null,
+  );
   const { imported, skipped } = await syncImportedJobs({
-    sourceJobs,
+    sourceJobs: rwandaJobs,
     normalizeJob: normalizeReliefWebRssJob,
     dbPool,
   });
   return {
-    fetched: sourceJobs.length,
+    fetched: rwandaJobs.length,
     imported,
     skipped,
-    imagesFound: sourceJobs.filter((job) => job.imageUrl).length,
+    imagesFound: rwandaJobs.filter((job) => job.imageUrl).length,
   };
 }

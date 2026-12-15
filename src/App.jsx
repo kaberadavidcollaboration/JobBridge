@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, fetchAkaziJobsNow, fetchReliefWebJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
+import { createJob, deleteJob, fetchAkaziJobsNow, fetchImyanyaJobsNow, fetchReliefWebJobsNow, fetchReliefWebRssJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 
 function Brand() {
@@ -11,20 +11,43 @@ function Brand() {
   );
 }
 
-function MenuIcon({ name }) {
+function MenuIcon({ name, className = "" }) {
   const paths = {
-    home: <><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9h13v-9"/><path d="M9.5 19v-6h5v6"/></>,
-    internship: <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></>,
-    graduate: <><path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 11v5c2.7 2 7.3 2 10 0v-5M21 9v6"/></>,
-    saved: <><path d="M6 3h12v18l-6-4-6 4V3Z"/></>,
+    home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></>,
+    internship: <><path d="m2 10 10-6 10 6-10 6-10-6Z"/><path d="M6 12v5c3.5 2.5 8.5 2.5 12 0v-5"/><path d="M22 10v6"/></>,
+    graduate: <><circle cx="12" cy="8" r="5"/><path d="m8.5 12-1.5 9 5-3 5 3-1.5-9"/></>,
+    saved: <path d="M6 3h12v18l-6-4-6 4V3Z"/>,
     sources: <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.5 18.5 12 21c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3Z"/></>,
     login: <><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 3.4-6.3 8-6.3s7.2 2.1 8 6.3"/></>,
     jobs: <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></>,
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></>,
     collapse: <path d="m15 18-6-6 6-6"/>,
     search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,
     logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
+    plus: <><path d="M12 5v14"/><path d="M5 12h14"/></>,
+    close: <><path d="m18 6-12 12"/><path d="m6 6 12 12"/></>,
+    sparkles: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></>,
+    sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></>,
+    moon: <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/>,
+    external: <><path d="M14 3h7v7"/><path d="m10 14 11-11"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></>,
+    bookmark: <path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4V4Z"/>,
+    "map-pin": <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
+    briefcase: <><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
+    filter: <><path d="M4 7h16M7 12h10M10 17h4"/></>,
+    "shield-check": <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
+    save: <><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></>,
+    pencil: <><path d="m15 5 4 4"/><path d="M4 20l4-.8L19.2 8a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z"/></>,
+    trash: <><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v7m6-7v7"/></>,
+    refresh: <><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.6-2L20 12M4 12l2.9 5a7 7 0 0 0 11.6-2"/></>,
+    download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></>,
+    send: <><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
+    loader: <><path d="M21 12a9 9 0 1 1-6.2-8.6"/></>,
+    "check-circle": <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></>,
+    "alert-circle": <><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></>,
+    "search-off": <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M8 8l5.5 5.5"/></>,
   };
-  return <svg className="menu-icon" viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
+  return <svg className={`menu-icon ${className}`.trim()} viewBox="0 0 24 24" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
 function SignOutButton({ className, onMobileClose }) {
@@ -65,9 +88,9 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn })
           <button className="sidebar-collapse" type="button" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} aria-expanded={!collapsed} aria-controls="jobbridge-sidebar" onClick={onToggle}>
             <MenuIcon name="collapse" />
           </button>
-          <button className="sidebar-mobile-close" type="button" aria-label="Close navigation" onClick={onMobileClose}>×</button>
+          <button className="sidebar-mobile-close" type="button" aria-label="Close navigation" onClick={onMobileClose}><MenuIcon name="close" /></button>
         </div>
-        <Link className="sidebar-post-link" to={isLoggedIn ? "/dashboard" : "/login"} onClick={onMobileClose}><span aria-hidden="true">＋</span><span className="sidebar-label">{isLoggedIn ? "Dashboard" : "For Employers"}</span></Link>
+        <Link className="sidebar-post-link" to={isLoggedIn ? "/dashboard" : "/login"} onClick={onMobileClose}><MenuIcon name="plus" /><span className="sidebar-label">{isLoggedIn ? "Dashboard" : "For Employers"}</span></Link>
         <nav className="sidebar-nav" aria-label="Explore JobBridge">
           <p className="sidebar-section-label">EXPLORE</p>
           <NavLink to="/" end title="Home" onClick={onMobileClose}><MenuIcon name="home" /><span className="sidebar-label">Home</span></NavLink>
@@ -75,11 +98,11 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn })
           <NavLink to="/jobs" title="Jobs" onClick={onMobileClose}><MenuIcon name="jobs" /><span className="sidebar-label">Jobs</span></NavLink>
           <NavLink to="/graduate-jobs" title="Graduate Jobs" onClick={onMobileClose}><MenuIcon name="graduate" /><span className="sidebar-label">Graduate Jobs</span></NavLink>
           <NavLink to="/saved" title="Saved Jobs" onClick={onMobileClose}><MenuIcon name="saved" /><span className="sidebar-label">Saved Jobs</span></NavLink>
-          <NavLink to="/dashboard" title="Dashboard" onClick={onMobileClose}><MenuIcon name="jobs" /><span className="sidebar-label">Dashboard</span></NavLink>
+          <NavLink to="/dashboard" title="Dashboard" onClick={onMobileClose}><MenuIcon name="dashboard" /><span className="sidebar-label">Dashboard</span></NavLink>
           <NavLink to="/sources" title="About" onClick={onMobileClose}><MenuIcon name="sources" /><span className="sidebar-label">About</span></NavLink>
         </nav>
         <div className="sidebar-promo">
-          <span className="sidebar-promo-mark" aria-hidden="true">✦</span>
+          <MenuIcon name="sparkles" className="sidebar-promo-mark" />
           <div className="sidebar-label"><strong>Find work that matters</strong><p>Verified opportunities around the world.</p></div>
         </div>
         {isLoggedIn
@@ -90,7 +113,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn })
   );
 }
 
-function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme, isLoggedIn }) {
+function Header({ onToggleNavigation, navigationOpen, theme, onToggleTheme, isLoggedIn }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [searchText, setSearchText] = useState(searchParams.get("q") || "");
@@ -99,7 +122,7 @@ function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme, isLogg
   return (
     <header className="site-header">
       <div className="header-inner">
-        <button className="mobile-nav-toggle" type="button" aria-label={navigationOpen ? "Navigation open" : "Open navigation"} aria-expanded={navigationOpen} aria-controls="jobbridge-sidebar" onClick={onOpenNavigation}>
+        <button className="mobile-nav-toggle" type="button" aria-label={navigationOpen ? "Close navigation" : "Open navigation"} aria-expanded={navigationOpen} aria-controls="jobbridge-sidebar" onClick={onToggleNavigation}>
           <span /><span /><span />
         </button>
         <Link className="header-mobile-brand" to="/" aria-label="JobBridge home">
@@ -128,11 +151,11 @@ function Header({ onOpenNavigation, navigationOpen, theme, onToggleTheme, isLogg
             aria-pressed={theme === "dark"}
             onClick={onToggleTheme}
           >
-            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+            <MenuIcon name={theme === "dark" ? "sun" : "moon"} />
             <span className="theme-toggle-label">{theme === "dark" ? "Light" : "Dark"}</span>
           </button>
           {isLoggedIn
-            ? <Link className="header-login" to="/dashboard"><MenuIcon name="jobs" />Dashboard</Link>
+            ? <Link className="header-login" to="/dashboard"><MenuIcon name="dashboard" />Dashboard</Link>
             : <Link className="header-login" to="/login"><MenuIcon name="login" />Log in</Link>}
         </div>
       </div>
@@ -159,7 +182,8 @@ function deadlineLabel(job) {
 
 function getSavedJobs() {
   try {
-    return JSON.parse(localStorage.getItem("jobbridge-saved-jobs") || "[]");
+    const saved = JSON.parse(localStorage.getItem("jobbridge-saved-jobs") || "[]");
+    return Array.isArray(saved) ? saved.filter((slug) => typeof slug === "string") : [];
   } catch {
     return [];
   }
@@ -184,7 +208,7 @@ function ApplyLink({ job, className = "button button-primary" }) {
   }
   return (
     <a className={className} href={target} target="_blank" rel="noopener noreferrer">
-      Apply on Official Portal <span aria-hidden="true">↗</span>
+      Apply on Official Portal <MenuIcon name="external" />
     </a>
   );
 }
@@ -209,9 +233,22 @@ function OrganizationImage({ job, large = false }) {
 
 function JobCard({ job }) {
   const [saved, setSaved] = useState(() => getSavedJobs().includes(job.slug));
+  const [saveError, setSaveError] = useState("");
+
+  useEffect(() => {
+    const syncSavedState = () => setSaved(getSavedJobs().includes(job.slug));
+    window.addEventListener("jobbridge-saved-change", syncSavedState);
+    return () => window.removeEventListener("jobbridge-saved-change", syncSavedState);
+  }, [job.slug]);
+
   const toggleSaved = () => {
-    const next = saveJob(job);
-    setSaved(next.includes(job.slug));
+    setSaveError("");
+    try {
+      const next = saveJob(job);
+      setSaved(next.includes(job.slug));
+    } catch (error) {
+      setSaveError(`Could not update saved jobs: ${error.message}`);
+    }
   };
   return (
     <article className="job-card">
@@ -229,13 +266,14 @@ function JobCard({ job }) {
           title={saved ? "Remove saved job" : "Save job"}
           onClick={toggleSaved}
         >
-          {saved ? "★" : "☆"}
+          <MenuIcon name="bookmark" />
         </button>
       </div>
+      {saveError && <p className="save-error" role="alert">{saveError}</p>}
       <div className="job-meta">
-        <span><span aria-hidden="true">⌖</span> {job.location}</span>
-        <span><span aria-hidden="true">◷</span> {job.contract_type}</span>
-        <span><span aria-hidden="true">◷</span> Posted {formatDate(job.posted_at, { day: "numeric", month: "short" })}</span>
+        <span><MenuIcon name="map-pin" /> {job.location}</span>
+        <span><MenuIcon name="briefcase" /> {job.contract_type}</span>
+        <span><MenuIcon name="calendar" /> Posted {formatDate(job.posted_at, { day: "numeric", month: "short" })}</span>
       </div>
       <p className="job-summary">{job.summary}</p>
       <div className="job-card-footer">
@@ -273,7 +311,7 @@ function FilterPanel({ organization, setOrganization, contract, setContract, org
     <aside className="filter-panel" aria-label="Job filters">
       <div className="filter-heading">
         <h2>Filters</h2>
-        <span className="filter-icon" aria-hidden="true">☷</span>
+        <MenuIcon name="filter" className="filter-icon" />
       </div>
       <label className="filter-label" htmlFor="organization-filter">Organization</label>
       <select id="organization-filter" value={organization} onChange={(event) => setOrganization(event.target.value)}>
@@ -288,7 +326,7 @@ function FilterPanel({ organization, setOrganization, contract, setContract, org
         )}
       </select>
       <div className="filter-note">
-        <span className="shield-icon" aria-hidden="true">✓</span>
+        <MenuIcon name="shield-check" className="shield-icon" />
         <div><strong>Transparent by design</strong><p>Applications always go directly to the employer.</p></div>
       </div>
     </aside>
@@ -349,7 +387,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
     <>
       <section className="hero">
         <div className="hero-inner">
-          <p className="eyebrow"><span className="eyebrow-star">✦</span> YOUR NEXT OPPORTUNITY STARTS HERE</p>
+          <p className="eyebrow"><MenuIcon name="sparkles" className="eyebrow-star" /> YOUR NEXT OPPORTUNITY STARTS HERE</p>
           <h1>Good work.<br /><span>Anywhere.</span></h1>
           <p className="hero-copy">Discover meaningful opportunities with trusted organizations around the world.</p>
         </div>
@@ -385,7 +423,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
                   {menuMode === "internships" ? "Internship opportunities" : menuMode === "graduate" ? "Graduate opportunities" : "Find your next role"}
                 </h2>
                 <p className="result-count">
-                  {loading ? "Loading opportunities…" : `${visibleJobs.length} open ${visibleJobs.length === 1 ? "position" : "positions"}`}
+                  {loading ? "Loading opportunities..." : `${visibleJobs.length} open ${visibleJobs.length === 1 ? "position" : "positions"}`}
                 </p>
               </div>
               <label className="sort-control">Sort by
@@ -404,7 +442,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
                   ? <p className="api-message" role="alert">Could not load opportunities: {jobsError}</p>
                   : visibleJobs.length
                 ? visibleJobs.map((job) => <JobCard key={job.id} job={job} />)
-                : <div className="empty-state"><span aria-hidden="true">⌕</span><h3>No matching opportunities</h3><p>Try a different keyword or clear one of your filters.</p></div>}
+                : <div className="empty-state"><MenuIcon name="search-off" className="empty-icon" /><h3>No matching opportunities</h3><p>Try a different keyword or clear one of your filters.</p></div>}
             </div>
             <p className="demo-disclaimer">Check the employer portal for current openings and full details.</p>
           </section>
@@ -442,7 +480,7 @@ function JobDetailPage() {
   }, [slug]);
 
   if (loading) {
-    return <main className="not-found"><p className="api-message" role="status">Loading opportunity…</p></main>;
+    return <main className="not-found"><p className="api-message" role="status">Loading opportunity...</p></main>;
   }
   if (jobError) {
     return <main className="not-found"><p className="eyebrow-small">UNABLE TO LOAD OPPORTUNITY</p><p role="alert">{jobError}</p><Link className="button button-primary" to="/">Back to jobs</Link></main>;
@@ -454,7 +492,7 @@ function JobDetailPage() {
   return (
     <>
       <main className="detail-shell">
-        <Link className="back-link" to="/">← <span>All opportunities</span></Link>
+        <Link className="back-link" to="/"><MenuIcon name="collapse" /> <span>All opportunities</span></Link>
         {expired && <div className="expired-banner" role="status">This opportunity has passed its listed deadline. Check the employer portal for updates.</div>}
         <div className="detail-grid">
           <article className="detail-main">
@@ -464,7 +502,7 @@ function JobDetailPage() {
             </div>
             <h1>{job.title}</h1>
             <div className="detail-meta">
-              <span>⌖ &nbsp;{job.location}</span><span>◷ &nbsp;{job.contract_type}</span><span>Posted {formatDate(job.posted_at)}</span>
+              <span><MenuIcon name="map-pin" /> {job.location}</span><span><MenuIcon name="briefcase" /> {job.contract_type}</span><span><MenuIcon name="calendar" /> Posted {formatDate(job.posted_at)}</span>
             </div>
             <div className="detail-apply-mobile"><ApplyLink job={job} /></div>
             <section className="detail-section">
@@ -479,14 +517,14 @@ function JobDetailPage() {
             )}
             <section className="detail-section">
               <h2>Responsibilities</h2>
-              <ul>{job.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>
+              <ul>{job.responsibilities.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
             </section>
             <section className="detail-section">
               <h2>Qualifications</h2>
-              <ul>{job.qualifications.map((item) => <li key={item}>{item}</li>)}</ul>
+              <ul>{job.qualifications.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
             </section>
             <div className="detail-attribution">
-              <span className="shield-icon" aria-hidden="true">✓</span>
+              <MenuIcon name="shield-check" className="shield-icon" />
               <p><strong>Apply directly with the employer.</strong><br />JobBridge shares opportunity details and links you to the official application portal.</p>
             </div>
           </article>
@@ -502,7 +540,7 @@ function JobDetailPage() {
               </dl>
               <p className={`deadline-status ${expired ? "deadline-expired" : ""}`}>{deadlineLabel(job)}</p>
               <ApplyLink job={job} />
-              <p className="external-note">You’ll continue to the employer’s website to apply.</p>
+              <p className="external-note">You will continue to the employer's website to apply.</p>
             </div>
           </aside>
         </div>
@@ -518,7 +556,7 @@ function Footer() {
       <div className="footer-inner">
         <Brand />
         <p>Connecting people to meaningful work.</p>
-        <span>© {new Date().getFullYear()} JobBridge</span>
+        <span>(c) {new Date().getFullYear()} JobBridge</span>
       </div>
     </footer>
   );
@@ -537,6 +575,11 @@ function SourcesPage() {
       url: "https://www.akazirwanda.rw/jobs",
     },
     {
+      name: "Imyanya",
+      description: "Rwanda jobs and career opportunities curated by Imyanya.",
+      url: "https://imyanya.rw/jobs-by-career",
+    },
+    {
       name: "Devex",
       description: "Development-sector opportunities available directly on Devex.",
       url: "https://www.devex.com/jobs",
@@ -547,7 +590,7 @@ function SourcesPage() {
     <main className="about-page">
       <p className="eyebrow-small">ABOUT JOBBRIDGE</p>
       <h1>Find meaningful work, all in one place.</h1>
-      <p className="about-intro">JobBridge brings opportunities together so you can discover roles from trusted job boards and apply through the organization’s official process.</p>
+      <p className="about-intro">JobBridge brings opportunities together so you can discover roles from trusted job boards and apply through the organization's official process.</p>
       <section className="source-directory" aria-labelledby="job-sources-title">
         <p className="eyebrow-small">OUR SOURCES</p>
         <h2 id="job-sources-title">Where opportunities come from</h2>
@@ -557,7 +600,7 @@ function SourcesPage() {
               <h3>{source.name}</h3>
               <p>{source.description}</p>
               <a className="text-link" href={source.url} target="_blank" rel="noopener noreferrer">
-                Visit {source.name} <span aria-hidden="true">↗</span>
+                Visit {source.name} <MenuIcon name="external" />
               </a>
             </article>
           ))}
@@ -759,7 +802,7 @@ function LoginPage() {
   };
 
   if (isCheckingSession) {
-    return <main className="login-shell"><p className="api-message" role="status">Checking your sign-in…</p></main>;
+    return <main className="login-shell"><p className="api-message" role="status">Checking your sign-in...</p></main>;
   }
 
   if (hasSession) {
@@ -767,7 +810,7 @@ function LoginPage() {
       <main className="login-shell">
         <section className="login-card" aria-labelledby="already-signed-in-title">
           <p className="eyebrow-small">ACCOUNT ACTIVE</p>
-          <h1 id="already-signed-in-title">You’re already signed in</h1>
+          <h1 id="already-signed-in-title">You're already signed in</h1>
           <p className="login-copy">{authNotice || "Your JobBridge account is active."}</p>
           <Link className="button button-primary dashboard-button" to="/dashboard">Open dashboard</Link>
           <SignOutButton className="button button-secondary dashboard-button" />
@@ -793,7 +836,7 @@ function LoginPage() {
               onClick={() => handleProviderSignIn(provider)}
             >
               <img src={provider.logo} alt="" />
-              <span>{pendingProvider === provider.id ? "Opening sign-in…" : `Continue with ${provider.name}`}</span>
+              <span>{pendingProvider === provider.id ? "Opening sign-in..." : `Continue with ${provider.name}`}</span>
             </button>
           ))}
         </div>
@@ -832,7 +875,7 @@ function LoginPage() {
             <button type="button" onClick={() => setAuthNotice("Password recovery is not available yet.")}>Forgot password?</button>
           </div>
           <button className="button button-primary" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Signing in…" : "Continue with Email"}
+            {isSubmitting ? "Signing in..." : "Continue with Email"}
           </button>
         </form>
         {authNotice && <p className="login-notice" role="status">{authNotice}</p>}
@@ -843,7 +886,13 @@ function LoginPage() {
 }
 
 function SavedPage({ jobs, loading, jobsError }) {
-  const [savedSlugs] = useState(getSavedJobs);
+  const [savedSlugs, setSavedSlugs] = useState(getSavedJobs);
+  useEffect(() => {
+    const syncSavedJobs = () => setSavedSlugs(getSavedJobs());
+    window.addEventListener("jobbridge-saved-change", syncSavedJobs);
+    return () => window.removeEventListener("jobbridge-saved-change", syncSavedJobs);
+  }, []);
+
   const savedJobs = jobs.filter((job) => savedSlugs.includes(job.slug));
 
   return (
@@ -854,7 +903,7 @@ function SavedPage({ jobs, loading, jobsError }) {
         <p>{savedJobs.length} saved {savedJobs.length === 1 ? "opportunity" : "opportunities"}</p>
       </div>
       {loading ? (
-        <p className="api-message" role="status">Loading saved opportunities…</p>
+        <p className="api-message" role="status">Loading saved opportunities...</p>
       ) : jobsError ? (
         <p className="api-message" role="alert">Could not load saved opportunities: {jobsError}</p>
       ) : savedJobs.length ? (
@@ -863,7 +912,7 @@ function SavedPage({ jobs, loading, jobsError }) {
         </div>
       ) : (
         <div className="empty-state">
-          <span aria-hidden="true">☆</span>
+          <MenuIcon name="bookmark" className="empty-icon" />
           <h3>No saved jobs yet</h3>
           <p>Use the star on an opportunity to keep it here for later.</p>
           <Link className="button button-primary" to="/">Browse jobs</Link>
@@ -897,8 +946,8 @@ function jobToForm(job) {
     ...emptyJobForm,
     ...job,
     deadline_at: job.deadline_at ? job.deadline_at.slice(0, 10) : "",
-    responsibilities: (job.responsibilities || []).join("\n"),
-    qualifications: (job.qualifications || []).join("\n"),
+    responsibilities: Array.isArray(job.responsibilities) ? job.responsibilities.join("\n") : "",
+    qualifications: Array.isArray(job.qualifications) ? job.qualifications.join("\n") : "",
   };
 }
 
@@ -922,7 +971,7 @@ function CandidateDashboard({ user, jobs, jobsLoading, jobsError }) {
       </div>
       <section className="dashboard-stats" aria-label="Dashboard overview">
         <article className="dashboard-stat"><span>Saved opportunities</span><strong>{savedSlugs.length}</strong><Link to="/saved">View saved jobs</Link></article>
-        <article className="dashboard-stat"><span>Openings loaded</span><strong>{jobsLoading ? "…" : jobs.length}</strong><Link to="/jobs">Browse opportunities</Link></article>
+        <article className="dashboard-stat"><span>Openings loaded</span><strong>{jobsLoading ? "..." : jobs.length}</strong><Link to="/jobs">Browse opportunities</Link></article>
         <article className="dashboard-stat"><span>Account type</span><strong>Candidate</strong><span className="dashboard-stat-detail">{user.email}</span></article>
       </section>
       <section className="dashboard-panel" aria-labelledby="candidate-saved-title">
@@ -931,7 +980,7 @@ function CandidateDashboard({ user, jobs, jobsLoading, jobsError }) {
           <Link className="text-link" to="/saved">Manage saved jobs</Link>
         </div>
         {jobsLoading ? (
-          <p className="api-message" role="status">Loading saved opportunities…</p>
+          <p className="api-message" role="status">Loading saved opportunities...</p>
         ) : jobsError ? (
           <p className="api-message" role="alert">Could not load saved opportunities: {jobsError}</p>
         ) : savedJobs.length ? (
@@ -957,13 +1006,23 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [dashboardError, setDashboardError] = useState("");
   const [form, setForm] = useState(emptyJobForm);
   const [editingSlug, setEditingSlug] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [fetchingJobs, setFetchingJobs] = useState(false);
-  const [fetchingAkaziJobs, setFetchingAkaziJobs] = useState(false);
-  const [publishingJobs, setPublishingJobs] = useState(false);
+  const actionLockRef = useRef(false);
+  const [activeAction, setActiveAction] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const isAdmin = user?.role === "admin";
+  const isBusy = Boolean(activeAction);
+
+  const beginAction = (action) => {
+    if (actionLockRef.current) return false;
+    actionLockRef.current = true;
+    setActiveAction(action);
+    return true;
+  };
+  const endAction = () => {
+    actionLockRef.current = false;
+    setActiveAction("");
+  };
 
   useEffect(() => {
     let active = true;
@@ -1005,29 +1064,30 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
 
   const handleSave = async (event) => {
     event.preventDefault();
-    setSaving(true);
+    if (!beginAction("save")) return;
     setFormError("");
+    setDashboardError("");
     setNotice("");
-    const payload = {
-      title: form.title,
-      organization: form.organization,
-      location: form.location,
-      location_type: form.location_type,
-      contract_type: form.contract_type,
-      category: form.category,
-      summary: form.summary,
-      description: form.description,
-      image_url: form.image_url.trim() || null,
-      official_apply_url: form.official_apply_url,
-      source_name: form.source_name.trim() || "Employer submission",
-      source_url: form.source_url.trim() || null,
-      deadline_at: form.deadline_at || null,
-      responsibilities: form.responsibilities.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
-      qualifications: form.qualifications.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
-      ...(isAdmin ? { status: form.status } : {}),
-    };
 
     try {
+      const payload = {
+        title: form.title,
+        organization: form.organization,
+        location: form.location,
+        location_type: form.location_type,
+        contract_type: form.contract_type,
+        category: form.category,
+        summary: form.summary,
+        description: form.description,
+        image_url: (form.image_url || "").trim() || null,
+        official_apply_url: form.official_apply_url,
+        source_name: (form.source_name || "").trim() || "Employer submission",
+        source_url: (form.source_url || "").trim() || null,
+        deadline_at: form.deadline_at || null,
+        responsibilities: (form.responsibilities || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+        qualifications: (form.qualifications || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+        ...(isAdmin ? { status: form.status } : {}),
+      };
       const { job } = editingSlug
         ? await updateJob(editingSlug, payload)
         : await createJob(payload);
@@ -1040,14 +1100,16 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     } catch (error) {
       setFormError(error.message);
     } finally {
-      setSaving(false);
+      endAction();
     }
   };
 
   const handleDelete = async (job) => {
-    if (!window.confirm(`Delete "${job.title}"? This cannot be undone.`)) return;
+    if (actionLockRef.current || !window.confirm(`Delete "${job.title}"? This cannot be undone.`)) return;
+    if (!beginAction(`delete:${job.slug}`)) return;
     setNotice("");
     setDashboardError("");
+    setFormError("");
     try {
       await deleteJob(job.slug);
       setManagedJobs((current) => current.filter((item) => item.slug !== job.slug));
@@ -1055,28 +1117,32 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       setNotice("Job listing deleted.");
     } catch (error) {
       setDashboardError(error.message);
+    } finally {
+      endAction();
     }
   };
 
   const handleFetchJobsNow = async () => {
-    setFetchingJobs(true);
+    if (!beginAction("fetch-reliefweb")) return;
     setDashboardError("");
+    setFormError("");
     setNotice("");
     try {
       const result = await fetchReliefWebJobsNow();
       const refreshedJobs = await getManagedJobs();
       setManagedJobs(refreshedJobs);
-      setNotice(`ReliefWeb RSS fetch complete: ${result.imported} imported or updated; ${result.skipped} skipped; ${result.imagesFound} image${result.imagesFound === 1 ? "" : "s"} found.`);
+      setNotice(`ReliefWeb jobs fetch complete: ${result.imported} imported or updated; ${result.skipped} skipped.`);
     } catch (error) {
       setDashboardError(error.message);
     } finally {
-      setFetchingJobs(false);
+      endAction();
     }
   };
 
   const handleFetchAkaziJobsNow = async () => {
-    setFetchingAkaziJobs(true);
+    if (!beginAction("fetch-akazi")) return;
     setDashboardError("");
+    setFormError("");
     setNotice("");
     try {
       const result = await fetchAkaziJobsNow();
@@ -1086,11 +1152,84 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     } catch (error) {
       setDashboardError(error.message);
     } finally {
-      setFetchingAkaziJobs(false);
+      endAction();
+    }
+  };
+
+  const handleFetchImyanyaJobsNow = async () => {
+    if (!beginAction("fetch-imyanya")) return;
+    setDashboardError("");
+    setFormError("");
+    setNotice("");
+    try {
+      const result = await fetchImyanyaJobsNow();
+      const refreshedJobs = await getManagedJobs();
+      setManagedJobs(refreshedJobs);
+      setNotice(`Imyanya RSS fetch complete: ${result.imported} imported or updated; ${result.skipped} duplicates or invalid listings skipped.`);
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      endAction();
+    }
+  };
+
+  const handleFetchReliefWebRssJobsNow = async () => {
+    if (!beginAction("fetch-reliefweb-rss")) return;
+    setDashboardError("");
+    setFormError("");
+    setNotice("");
+    try {
+      const result = await fetchReliefWebRssJobsNow();
+      const refreshedJobs = await getManagedJobs();
+      setManagedJobs(refreshedJobs);
+      setNotice(`ReliefWeb RSS engine complete: ${result.fetched} fetched; ${result.imported} imported or updated; ${result.skipped} skipped.`);
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      endAction();
+    }
+  };
+
+  const handleFetchAllSourcesNow = async () => {
+    if (!beginAction("fetch-all")) return;
+    setDashboardError("");
+    setFormError("");
+    setNotice("");
+
+    const sources = [
+      { name: "ReliefWeb API", fetch: fetchReliefWebJobsNow },
+      { name: "ReliefWeb RSS", fetch: fetchReliefWebRssJobsNow },
+      { name: "Akazi Rwanda", fetch: fetchAkaziJobsNow },
+      { name: "Imyanya RSS", fetch: fetchImyanyaJobsNow },
+    ];
+    const completed = [];
+    const failures = [];
+
+    try {
+      for (const source of sources) {
+        try {
+          const result = await source.fetch();
+          completed.push(`${source.name}: ${result.imported} imported or updated, ${result.skipped} skipped`);
+        } catch (error) {
+          failures.push(`${source.name}: ${error.message}`);
+        }
+      }
+
+      try {
+        setManagedJobs(await getManagedJobs());
+      } catch (error) {
+        failures.push(`Refresh listings: ${error.message}`);
+      }
+
+      if (completed.length) setNotice(`Fetch-all complete. ${completed.join(" | ")}`);
+      if (failures.length) setDashboardError(`Some fetch actions failed. ${failures.join(" | ")}`);
+    } finally {
+      endAction();
     }
   };
 
   const handlePublishAllDrafts = async () => {
+    if (actionLockRef.current) return;
     const eligibleDrafts = managedJobs.filter((job) =>
       job.status === "draft" && !isExpired(job),
     ).length;
@@ -1100,8 +1239,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
     if (!window.confirm(`Publish all ${eligibleDrafts} unexpired draft listings across every source?`)) return;
 
-    setPublishingJobs(true);
+    if (!beginAction("publish")) return;
     setDashboardError("");
+    setFormError("");
     setNotice("");
     try {
       const result = await publishAllDraftJobsNow();
@@ -1110,12 +1250,12 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     } catch (error) {
       setDashboardError(error.message);
     } finally {
-      setPublishingJobs(false);
+      endAction();
     }
   };
 
   if (loading) {
-    return <main className="dashboard-shell"><p className="api-message" role="status">Loading your dashboard…</p></main>;
+    return <main className="dashboard-shell"><p className="api-message" role="status">Loading your dashboard...</p></main>;
   }
   if (dashboardError && !user) {
     return (
@@ -1164,24 +1304,39 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         <div>
           <p className="eyebrow-small">{isAdmin ? "ADMINISTRATION" : "EMPLOYER PORTAL"}</p>
           <h1>{isAdmin ? "Job management" : "Your job listings"}</h1>
-          <p className="dashboard-copy">Signed in as {user.email} · {user.role}</p>
+          <p className="dashboard-copy">Signed in as {user.email} | {user.role}</p>
         </div>
         {isAdmin && (
           <div className="dashboard-ingest-actions">
-            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchJobsNow} disabled={fetchingJobs}>
-              {fetchingJobs ? "Fetching ReliefWeb RSS…" : "Fetch ReliefWeb RSS jobs"}
+            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchAllSourcesNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "fetch-all" ? "loader" : "refresh"} className={activeAction === "fetch-all" ? "is-spinning" : ""} />
+              {activeAction === "fetch-all" ? "Fetching all job sources..." : "Fetch all job sources"}
             </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchAkaziJobsNow} disabled={fetchingAkaziJobs}>
-              {fetchingAkaziJobs ? "Fetching Akazi jobs…" : "Fetch Akazi Rwanda jobs"}
+            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchJobsNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "fetch-reliefweb" ? "loader" : "download"} className={activeAction === "fetch-reliefweb" ? "is-spinning" : ""} />
+              {activeAction === "fetch-reliefweb" ? "Fetching ReliefWeb jobs..." : "Fetch ReliefWeb jobs"}
             </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={publishingJobs || fetchingJobs || fetchingAkaziJobs}>
-              {publishingJobs ? "Publishing drafts…" : "Publish all drafts"}
+            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchReliefWebRssJobsNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "fetch-reliefweb-rss" ? "loader" : "refresh"} className={activeAction === "fetch-reliefweb-rss" ? "is-spinning" : ""} />
+              {activeAction === "fetch-reliefweb-rss" ? "Fetching ReliefWeb RSS..." : "Fetch ReliefWeb RSS (New Engine)"}
+            </button>
+            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchAkaziJobsNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "fetch-akazi" ? "loader" : "download"} className={activeAction === "fetch-akazi" ? "is-spinning" : ""} />
+              {activeAction === "fetch-akazi" ? "Fetching Akazi jobs..." : "Fetch Akazi Rwanda jobs"}
+            </button>
+            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchImyanyaJobsNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "fetch-imyanya" ? "loader" : "download"} className={activeAction === "fetch-imyanya" ? "is-spinning" : ""} />
+              {activeAction === "fetch-imyanya" ? "Fetching Imyanya RSS..." : "Fetch Imyanya RSS jobs"}
+            </button>
+            <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={isBusy}>
+              <MenuIcon name={activeAction === "publish" ? "loader" : "send"} className={activeAction === "publish" ? "is-spinning" : ""} />
+              {activeAction === "publish" ? "Publishing drafts..." : "Publish all drafts"}
             </button>
           </div>
         )}
       </div>
-      {dashboardError && <p className="dashboard-message dashboard-message-error" role="alert">{dashboardError}</p>}
-      {notice && <p className="dashboard-message" role="status">{notice}</p>}
+      {dashboardError && <p className="dashboard-message dashboard-message-error" role="alert"><MenuIcon name="alert-circle" className="message-icon" />{dashboardError}</p>}
+      {notice && <p className="dashboard-message" role="status"><MenuIcon name="check-circle" className="message-icon" />{notice}</p>}
 
       {isAdmin && (
         <section className="dashboard-stats" aria-label="Job listing overview">
@@ -1204,7 +1359,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           <label>Source URL<input name="source_url" type="url" value={form.source_url || ""} onChange={updateForm} /></label>
           <label className="dashboard-form-wide">Summary<textarea name="summary" value={form.summary} onChange={updateForm} maxLength="5000" rows="4" required /></label>
           <label className="dashboard-form-wide">Full job description<textarea name="description" value={form.description || ""} onChange={updateForm} maxLength="20000" rows="8" /></label>
-          <label className="dashboard-form-wide">Image URL<input name="image_url" type="url" value={form.image_url || ""} onChange={updateForm} placeholder="https://…" /></label>
+          <label className="dashboard-form-wide">Image URL<input name="image_url" type="url" value={form.image_url || ""} onChange={updateForm} placeholder="https://..." /></label>
           <label>Responsibilities<textarea name="responsibilities" value={form.responsibilities} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
           <label>Qualifications<textarea name="qualifications" value={form.qualifications} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
           {isAdmin && (
@@ -1216,10 +1371,13 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               </select>
             </label>
           )}
-          {formError && <p className="dashboard-message dashboard-message-error dashboard-form-wide" role="alert">{formError}</p>}
+          {formError && <p className="dashboard-message dashboard-message-error dashboard-form-wide" role="alert"><MenuIcon name="alert-circle" className="message-icon" />{formError}</p>}
           <div className="dashboard-form-actions dashboard-form-wide">
-            <button className="button button-primary dashboard-button" type="submit" disabled={saving}>{saving ? "Saving…" : editingSlug ? "Save changes" : "Create listing"}</button>
-            {editingSlug && <button className="button button-secondary" type="button" onClick={resetForm}>Cancel edit</button>}
+            <button className="button button-primary dashboard-button" type="submit" disabled={isBusy}>
+              <MenuIcon name={activeAction === "save" ? "loader" : "save"} className={activeAction === "save" ? "is-spinning" : ""} />
+              {activeAction === "save" ? "Saving listing..." : editingSlug ? "Update job listing" : "Save job listing"}
+            </button>
+            {editingSlug && <button className="button button-secondary dashboard-button" type="button" onClick={resetForm} disabled={isBusy}><MenuIcon name="close" />Cancel editing</button>}
           </div>
         </form>
       </section>
@@ -1235,17 +1393,20 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               <article className="dashboard-job" key={job.id}>
                 <div>
                   <h3>{job.title}</h3>
-                  <p>{job.organization} · {job.location}</p>
+                  <p>{job.organization} | {job.location}</p>
                 </div>
                 <span className={`dashboard-status dashboard-status-${job.status}`}>{job.status}</span>
                 <div className="dashboard-job-actions">
-                  {canEditJob(job) && <button className="text-link" type="button" onClick={() => {
+                  {canEditJob(job) && <button className="text-link dashboard-row-action" type="button" disabled={isBusy} onClick={() => {
                     setForm(jobToForm(job));
                     setEditingSlug(job.slug);
                     setFormError("");
                     setNotice("");
-                  }}>Edit</button>}
-                  {canEditJob(job) && <button className="text-link dashboard-delete" type="button" onClick={() => handleDelete(job)}>Delete</button>}
+                  }}><MenuIcon name="pencil" />Edit</button>}
+                  {canEditJob(job) && <button className="text-link dashboard-row-action dashboard-delete" type="button" disabled={isBusy} aria-label={`Delete job listing: ${job.title}`} onClick={() => handleDelete(job)}>
+                    <MenuIcon name={activeAction === `delete:${job.slug}` ? "loader" : "trash"} className={activeAction === `delete:${job.slug}` ? "is-spinning" : ""} />
+                    {activeAction === `delete:${job.slug}` ? "Deleting..." : "Delete listing"}
+                  </button>}
                   {!canEditJob(job) && <span className="dashboard-readonly">Only draft listings can be changed.</span>}
                 </div>
               </article>
@@ -1335,7 +1496,7 @@ export default function App() {
       />
       <div className="app-content">
         <Header
-          onOpenNavigation={() => setMobileSidebarOpen(true)}
+          onToggleNavigation={() => setMobileSidebarOpen((open) => !open)}
           navigationOpen={mobileSidebarOpen}
           theme={theme}
           onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}

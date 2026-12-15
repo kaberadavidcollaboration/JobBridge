@@ -11,7 +11,7 @@ const feed = `<?xml version="1.0"?>
   <description>&lt;div class="tag country"&gt;Country: Rwanda&lt;/div&gt;&lt;div class="tag source"&gt;Organization: Example Organization&lt;/div&gt;</description>
 </item></channel></rss>`;
 
-test("imports Rwanda RSS listings as drafts through shared deduplication", async () => {
+test("imports only Rwanda RSS listings as drafts through shared deduplication", async () => {
   const queries = [];
   const result = await syncReliefWebJobs({
     dbPool: {

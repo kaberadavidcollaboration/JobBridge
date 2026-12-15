@@ -1,4 +1,4 @@
-import { supabase } from "./supabase.js";
+﻿import { supabase } from "./supabase.js";
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
@@ -60,6 +60,14 @@ export async function fetchReliefWebJobsNow() {
 
 export async function fetchAkaziJobsNow() {
   return request("/jobs/ingest/akazi", { method: "POST" });
+}
+
+export async function fetchImyanyaJobsNow() {
+  return request("/jobs/ingest/imyanya", { method: "POST" });
+}
+
+export async function fetchReliefWebRssJobsNow() {
+  return request("/jobs/ingest/reliefweb-rss", { method: "POST" });
 }
 
 export async function publishAllDraftJobsNow() {
