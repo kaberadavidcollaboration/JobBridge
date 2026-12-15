@@ -14,7 +14,7 @@
   --navy: #0f294a;
   --body: #475569;
   --muted: #64748b;
-  --border: #dce2dc;
+  --border: #dce5f0;
   --blue: #1d4ed8;
   --blue-hover: #1e40af;
   --blue-tint: #eff6ff;
@@ -22,11 +22,11 @@
   --green-tint: #ecfdf5;
   --amber: #d97706;
   --amber-tint: #fef3c7;
-  --page: #f4f5f3;
-  --surface: #fafbf9;
-  --surface-muted: #eff1ee;
-  --surface-hover: #e6e9e6;
-  --border-soft: #e8ece9;
+  --page: #f3f6fb;
+  --surface: #fbfdff;
+  --surface-muted: #edf3fa;
+  --surface-hover: #e5edf7;
+  --border-soft: #e8eef5;
   --blue-border: #bfdbfe;
   --danger: #b91c1c;
   --danger-tint: #fef2f2;
