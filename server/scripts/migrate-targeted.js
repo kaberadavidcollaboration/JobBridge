@@ -7,6 +7,7 @@ const migrationFiles = new Set([
   "004_jobs_deduplication.sql",
   "005_remove_practice_books.sql",
   "006_job_descriptions_and_images.sql",
+  "007_job_classification_taxonomy.sql",
 ]);
 const migrationFile = process.argv[2];
 

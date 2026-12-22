@@ -21,6 +21,28 @@ const jobColumns = [
   "location_type",
   "contract_type",
   "category",
+  "job_function_primary",
+  "job_functions_secondary",
+  "sectors",
+  "seniority_level",
+  "experience_min_years",
+  "employment_schedule",
+  "country_code",
+  "city",
+  "duty_station",
+  "work_arrangement",
+  "remote_eligibility",
+  "travel_requirement",
+  "relocation",
+  "organisation_type",
+  "education_requirements",
+  "languages",
+  "skills",
+  "salary_min",
+  "salary_max",
+  "currency",
+  "raw_source_payload",
+  "last_synced_at",
   "posted_at",
   "deadline_at",
   "summary",
@@ -52,7 +74,12 @@ function respondToDatabaseError(error, res, next) {
 }
 
 router.get("/", async (req, res) => {
-  const allowedQuery = new Set(["q", "location", "contract_type", "limit", "offset"]);
+  const allowedQuery = new Set([
+    "q", "location", "country", "contract_type", "job_function", "sector",
+    "seniority", "work_arrangement", "organisation_type", "date_posted",
+    "closing_date", "experience_min", "salary_min", "salary_max", "skills",
+    "limit", "offset",
+  ]);
   if (Object.keys(req.query).some((key) => !allowedQuery.has(key))) {
     return res.status(400).json({ error: "Unsupported query parameter." });
   }
@@ -64,30 +91,148 @@ router.get("/", async (req, res) => {
     return res.status(400).json({ error: "limit must be 1–100 and offset must be a non-negative integer." });
   }
 
-  for (const [field, maxLength] of [["q", 200], ["location", 180], ["contract_type", 100]]) {
+  const stringFields = [
+    ["q", 200], ["location", 180], ["country", 10], ["contract_type", 100],
+    ["job_function", 120], ["seniority", 80], ["work_arrangement", 50],
+    ["organisation_type", 120],
+  ];
+  for (const [field, maxLength] of stringFields) {
     const value = req.query[field];
     if (value !== undefined && (typeof value !== "string" || value.length > maxLength)) {
       return res.status(400).json({ error: `${field} must be a string of at most ${maxLength} characters.` });
     }
   }
 
+  const parseArrayParam = (value) => {
+    if (typeof value !== "string" || value.trim() === "") return [];
+    return value.split(",").map((v) => v.trim()).filter(Boolean);
+  };
+  const sectors = parseArrayParam(req.query.sector);
+  const skills = parseArrayParam(req.query.skills);
+
+  for (const sector of sectors) {
+    if (sector.length > 120) {
+      return res.status(400).json({ error: "sector values must be at most 120 characters each." });
+    }
+  }
+  for (const skill of skills) {
+    if (skill.length > 120) {
+      return res.status(400).json({ error: "skills values must be at most 120 characters each." });
+    }
+  }
+
   const clauses = ["status = 'active'", "(deadline_at IS NULL OR deadline_at >= NOW())"];
   const values = [];
-  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-  const location = typeof req.query.location === "string" ? req.query.location.trim() : "";
-  const contractType = typeof req.query.contract_type === "string" ? req.query.contract_type.trim() : "";
 
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
   if (q) {
     values.push(`%${q}%`);
-    clauses.push(`(title ILIKE $${values.length} OR organization ILIKE $${values.length} OR summary ILIKE $${values.length})`);
+    const qParam = values.length;
+    values.push(q);
+    clauses.push(`(title ILIKE $${qParam} OR organization ILIKE $${qParam} OR summary ILIKE $${qParam} OR skills && ARRAY[$${values.length}::text])`);
   }
+
+  const location = typeof req.query.location === "string" ? req.query.location.trim() : "";
   if (location) {
+    values.push(`%${location}%`);
+    const locationParam = values.length;
     values.push(location);
-    clauses.push(`location_type = $${values.length}`);
+    clauses.push(`(city ILIKE $${locationParam} OR duty_station ILIKE $${locationParam} OR location ILIKE $${locationParam} OR country_code = $${values.length})`);
   }
+
+  const country = typeof req.query.country === "string" ? req.query.country.trim() : "";
+  if (country) {
+    values.push(country.toUpperCase());
+    clauses.push(`country_code = $${values.length}`);
+  }
+
+  const contractType = typeof req.query.contract_type === "string" ? req.query.contract_type.trim() : "";
   if (contractType) {
     values.push(contractType);
     clauses.push(`contract_type = $${values.length}`);
+  }
+
+  const jobFunction = typeof req.query.job_function === "string" ? req.query.job_function.trim() : "";
+  if (jobFunction) {
+    values.push(jobFunction);
+    clauses.push(`job_function_primary = $${values.length}`);
+  }
+
+  if (sectors.length > 0) {
+    values.push(sectors);
+    clauses.push(`sectors && $${values.length}::text[]`);
+  }
+
+  const seniority = typeof req.query.seniority === "string" ? req.query.seniority.trim() : "";
+  if (seniority) {
+    values.push(seniority);
+    clauses.push(`seniority_level = $${values.length}`);
+  }
+
+  const workArrangement = typeof req.query.work_arrangement === "string" ? req.query.work_arrangement.trim() : "";
+  if (workArrangement) {
+    values.push(workArrangement);
+    clauses.push(`work_arrangement = $${values.length}`);
+  }
+
+  const orgType = typeof req.query.organisation_type === "string" ? req.query.organisation_type.trim() : "";
+  if (orgType) {
+    values.push(orgType);
+    clauses.push(`organisation_type = $${values.length}`);
+  }
+
+  if (skills.length > 0) {
+    values.push(skills);
+    clauses.push(`skills && $${values.length}::text[]`);
+  }
+
+  const experienceMin = typeof req.query.experience_min === "string" ? req.query.experience_min.trim() : "";
+  if (experienceMin) {
+    const expNum = Number(experienceMin);
+    if (!Number.isInteger(expNum) || expNum < 0 || expNum > 50) {
+      return res.status(400).json({ error: "experience_min must be an integer between 0 and 50." });
+    }
+    values.push(expNum);
+    clauses.push(`experience_min_years >= $${values.length}`);
+  }
+
+  const salaryMin = typeof req.query.salary_min === "string" ? req.query.salary_min.trim() : "";
+  const salaryMax = typeof req.query.salary_max === "string" ? req.query.salary_max.trim() : "";
+  if (salaryMin) {
+    const minNum = Number(salaryMin);
+    if (!Number.isFinite(minNum) || minNum < 0) {
+      return res.status(400).json({ error: "salary_min must be a positive number." });
+    }
+    values.push(minNum);
+    clauses.push(`salary_max IS NOT NULL AND salary_max >= $${values.length}`);
+  }
+  if (salaryMax) {
+    const maxNum = Number(salaryMax);
+    if (!Number.isFinite(maxNum) || maxNum < 0) {
+      return res.status(400).json({ error: "salary_max must be a positive number." });
+    }
+    values.push(maxNum);
+    clauses.push(`salary_min IS NOT NULL AND salary_min <= $${values.length}`);
+  }
+
+  const datePosted = typeof req.query.date_posted === "string" ? req.query.date_posted.trim() : "";
+  if (datePosted) {
+    const days = datePosted === "24h" ? 1 : datePosted === "3d" ? 3 : datePosted === "7d" ? 7 : datePosted === "30d" ? 30 : null;
+    if (days === null) {
+      return res.status(400).json({ error: "date_posted must be one of: 24h, 3d, 7d, 30d." });
+    }
+    values.push(new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString());
+    clauses.push(`posted_at >= $${values.length}`);
+  }
+
+  const closingDate = typeof req.query.closing_date === "string" ? req.query.closing_date.trim() : "";
+  if (closingDate) {
+    const days = closingDate === "7d" ? 7 : closingDate === "14d" ? 14 : closingDate === "30d" ? 30 : null;
+    if (days === null) {
+      return res.status(400).json({ error: "closing_date must be one of: 7d, 14d, 30d." });
+    }
+    values.push(new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString());
+    clauses.push(`deadline_at IS NOT NULL AND deadline_at <= $${values.length}`);
   }
 
   const filter = clauses.join(" AND ");

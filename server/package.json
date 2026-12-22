@@ -10,6 +10,7 @@
     "db:migrate:practice-books-removal": "node scripts/migrate-targeted.js 005_remove_practice_books.sql",
     "db:migrate:job-deduplication": "node scripts/migrate-targeted.js 004_jobs_deduplication.sql",
     "db:migrate:job-content": "node scripts/migrate-targeted.js 006_job_descriptions_and_images.sql",
+    "db:migrate:job-taxonomy": "node scripts/migrate-targeted.js 007_job_classification_taxonomy.sql",
     "ingest:reliefweb": "node scripts/ingest-reliefweb.js",
     "ingest:imyanya": "node scripts/ingest-imyanya.js",
     "test:seed:local": "node scripts/seed-local-test-jobs.js",

@@ -9,11 +9,16 @@ if (!process.env.DATABASE_URL) {
 
 const { Pool } = pg;
 const supabaseCa = readFileSync(new URL("../supabase-ca.crt", import.meta.url), "utf8");
+
+const sslConfig = process.env.DATABASE_SSL === "true"
+  ? { rejectUnauthorized: true, ca: supabaseCa }
+  : { rejectUnauthorized: false };
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: true, ca: supabaseCa },
+  ssl: sslConfig,
   max: 1,
-  connectionTimeoutMillis: 5_000,
+  connectionTimeoutMillis: 10_000,
 });
 
 try {

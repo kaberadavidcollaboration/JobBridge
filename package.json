@@ -13,6 +13,7 @@
     "api:migrate:practice-books-removal": "npm --prefix server run db:migrate:practice-books-removal",
     "api:migrate:job-deduplication": "npm --prefix server run db:migrate:job-deduplication",
     "api:migrate:job-content": "npm --prefix server run db:migrate:job-content",
+    "api:migrate:job-taxonomy": "npm --prefix server run db:migrate:job-taxonomy",
     "api:test": "npm --prefix server test"
   },
   "dependencies": {

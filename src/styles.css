@@ -153,10 +153,19 @@ h1, h2, h3, p { margin-top: 0; }
 .location-pill:hover { border-color: var(--blue-border); background: var(--surface-muted); }
 .location-pill-active { border-color: var(--blue-border); background: var(--blue-tint); color: var(--blue); font-weight: 600; }
 .board-layout { display: grid; grid-template-columns: 235px minmax(0, 1fr); gap: 44px; padding: 31px 0 62px; align-items: start; }
+.board-layout-filter-hidden { grid-template-columns: minmax(0, 1fr); }
 .filter-panel { border: 1px solid var(--border); border-radius: 8px; padding: 19px 17px; }
 .filter-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 21px; }
 .filter-heading h2 { font-size: 14px; margin: 0; }
 .filter-icon { width: 18px; height: 18px; color: var(--muted); }
+.filter-close { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.filter-close:hover { background: var(--surface-hover); color: var(--navy); }
+.filter-close .menu-icon { width: 16px; height: 16px; }
+.results-actions { display: flex; align-items: center; gap: 9px; }
+.filter-toggle { min-height: 34px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--body); font-size: 11px; font-weight: 600; }
+.filter-toggle:hover { border-color: var(--blue-border); background: var(--blue-tint); color: var(--blue); }
+.filter-toggle[aria-expanded="true"] { border-color: var(--blue-border); background: var(--blue-tint); color: var(--blue); }
+.filter-toggle .menu-icon { width: 15px; height: 15px; }
 .filter-label { display: block; color: var(--body); font-weight: 600; font-size: 11px; margin: 17px 0 8px; }
 .filter-panel select, .sort-control select { background: var(--surface); color: var(--body); border: 1px solid var(--border); border-radius: 5px; }
 .filter-panel select { width: 100%; height: 38px; padding: 0 9px; font-size: 11px; }
@@ -189,7 +198,10 @@ h1, h2, h3, p { margin-top: 0; }
 .job-meta { display: flex; gap: 15px; flex-wrap: wrap; margin: 13px 0 11px 50px; color: var(--body); font-size: 10px; }
 .job-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .job-meta .menu-icon, .detail-meta .menu-icon { width: 14px; height: 14px; flex-basis: 14px; color: var(--muted); }
-.job-summary { color: var(--body); font-size: 11.5px; line-height: 1.6; margin: 0 0 16px 50px; max-width: 660px; }
+.job-summary { color: var(--body); font-size: 11.5px; line-height: 1.6; margin: 0 0 12px 50px; max-width: 660px; }
+.job-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px 50px; }
+.job-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 9px; font-weight: 600; white-space: nowrap; }
+.form-section-label { display: block; margin-bottom: 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
 .job-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border-soft); padding-top: 12px; }
 .card-footer-info { display: flex; align-items: center; gap: 13px; flex-wrap: wrap; }
 .job-card-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
@@ -424,6 +436,8 @@ h1, h2, h3, p { margin-top: 0; }
   .filter-label { margin: 12px 0 6px; }
   .filter-panel select { font-size: 10px; }
   .filter-note { grid-column: 1 / -1; margin-top: 13px; padding-top: 12px; }
+  .results-heading { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .results-actions { margin-left: auto; }
   .results-heading h2 { font-size: 21px; }
   .job-card { padding: 15px 13px 13px; }
   .job-card h2 { font-size: 14px; }

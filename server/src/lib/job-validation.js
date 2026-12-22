@@ -1,3 +1,5 @@
+import { JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS, REMOTE_ELIGIBILITY, TRAVEL_REQUIREMENTS, RELOCATION_OPTIONS, ORGANISATION_TYPES, EDUCATION_LEVELS, LANGUAGE_PROFICIENCIES, EMPLOYMENT_SCHEDULES } from "./taxonomy.js";
+
 const requiredFields = [
   "title",
   "organization",
@@ -22,9 +24,22 @@ const stringLimits = {
   external_id: 255,
   dedup_hash: 255,
   slug: 180,
+  job_function_primary: 120,
+  seniority_level: 80,
+  employment_schedule: 50,
+  country_code: 10,
+  city: 180,
+  duty_station: 180,
+  work_arrangement: 50,
+  remote_eligibility: 50,
+  travel_requirement: 50,
+  relocation: 50,
+  organisation_type: 120,
+  education_requirements: 120,
+  currency: 10,
 };
 
-const arrayFields = ["responsibilities", "qualifications"];
+const arrayFields = ["responsibilities", "qualifications", "job_functions_secondary", "sectors", "skills"];
 const allowedFields = new Set([
   ...Object.keys(stringLimits),
   ...arrayFields,
@@ -33,6 +48,12 @@ const allowedFields = new Set([
   "image_url",
   "deadline_at",
   "status",
+  "experience_min_years",
+  "salary_min",
+  "salary_max",
+  "languages",
+  "raw_source_payload",
+  "last_synced_at",
 ]);
 
 export function slugifyJob(value) {
@@ -146,6 +167,118 @@ export function validateJobPayload(input, { partial = false, allowSlug = true } 
       errors.push("deadline_at must be a valid date string or null.");
     } else {
       data.deadline_at = new Date(input.deadline_at).toISOString();
+    }
+  }
+
+  // Taxonomy string fields: validate against allowed lists when provided
+  const taxonomyStringFields = {
+    job_function_primary: JOB_FUNCTIONS,
+    seniority_level: SENIORITY_LEVELS,
+    work_arrangement: WORK_ARRANGEMENTS,
+    organisation_type: ORGANISATION_TYPES,
+    employment_schedule: EMPLOYMENT_SCHEDULES,
+    remote_eligibility: REMOTE_ELIGIBILITY,
+    travel_requirement: TRAVEL_REQUIREMENTS,
+    relocation: RELOCATION_OPTIONS,
+    education_requirements: EDUCATION_LEVELS,
+    currency: [],
+  };
+  for (const [field, allowedList] of Object.entries(taxonomyStringFields)) {
+    const value = input[field];
+    if (value === undefined) continue;
+    if (value === null || value === "") {
+      data[field] = null;
+      continue;
+    }
+    if (typeof value !== "string" || value.trim().length === 0) {
+      errors.push(`${field} must be a non-empty string.`);
+      continue;
+    }
+    const trimmed = value.trim();
+    if (allowedList.length > 0 && !allowedList.includes(trimmed)) {
+      errors.push(`${field} must be one of: ${allowedList.join(", ")}.`);
+      continue;
+    }
+    data[field] = trimmed;
+  }
+
+  // experience_min_years: non-negative integer
+  if (input.experience_min_years !== undefined) {
+    if (input.experience_min_years === null) {
+      data.experience_min_years = null;
+    } else if (typeof input.experience_min_years !== "number" || !Number.isInteger(input.experience_min_years) || input.experience_min_years < 0 || input.experience_min_years > 50) {
+      errors.push("experience_min_years must be an integer between 0 and 50.");
+    } else {
+      data.experience_min_years = input.experience_min_years;
+    }
+  }
+
+  // salary_min / salary_max: positive decimals
+  for (const field of ["salary_min", "salary_max"]) {
+    const value = input[field];
+    if (value === undefined) continue;
+    if (value === null) {
+      data[field] = null;
+      continue;
+    }
+    const num = Number(value);
+    if (!Number.isFinite(num) || num < 0 || num > 10_000_000) {
+      errors.push(`${field} must be a positive number up to 10,000,000.`);
+      continue;
+    }
+    data[field] = Math.round(num * 100) / 100;
+  }
+
+  // languages: array of { language: string, proficiency: string }
+  if (input.languages !== undefined) {
+    if (input.languages === null) {
+      data.languages = [];
+    } else if (!Array.isArray(input.languages) || input.languages.length > 20) {
+      errors.push("languages must be an array of up to 20 items.");
+    } else {
+      const validated = [];
+      let langError = false;
+      for (const item of input.languages) {
+        if (
+          !item ||
+          typeof item !== "object" ||
+          Array.isArray(item) ||
+          typeof item.language !== "string" ||
+          item.language.trim().length === 0 ||
+          !LANGUAGE_PROFICIENCIES.includes(item.proficiency)
+        ) {
+          langError = true;
+          break;
+        }
+        validated.push({ language: item.language.trim(), proficiency: item.proficiency });
+      }
+      if (langError) {
+        errors.push("Each language must have a non-empty language string and a valid proficiency (Basic, Intermediate, Professional, Fluent, Native).");
+      } else {
+        data.languages = validated;
+      }
+    }
+  }
+
+  // raw_source_payload: JSONB object
+  if (input.raw_source_payload !== undefined) {
+    if (input.raw_source_payload === null) {
+      data.raw_source_payload = null;
+    } else if (typeof input.raw_source_payload !== "object" || Array.isArray(input.raw_source_payload)) {
+      errors.push("raw_source_payload must be a JSON object.");
+    } else {
+      data.raw_source_payload = input.raw_source_payload;
+    }
+  }
+
+  // last_synced_at: ISO date string
+  if (input.last_synced_at !== undefined) {
+    if (input.last_synced_at === null) {
+      data.last_synced_at = null;
+    } else if (typeof input.last_synced_at !== "string" || Number.isNaN(Date.parse(input.last_synced_at))) {
+      errors.push("last_synced_at must be a valid date string or null.");
+    } else {
+      data.last_synced_at = new Date(input.last_synced_at).toISOString();
     }
   }
 

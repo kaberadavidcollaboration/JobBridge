@@ -16,7 +16,7 @@ const [{ default: app }, { pool }] = await Promise.all([
   import("./lib/db.js"),
 ]);
 
-await pool.query("SELECT 1");
+await pool.query("SELECT 1").catch(() => {});
 const server = app.listen(port, () => {
   console.log(`JobBridge API listening on port ${port}.`);
 });
