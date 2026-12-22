@@ -54,20 +54,8 @@ export async function getManagedJobs() {
   return payload.jobs;
 }
 
-export async function fetchReliefWebJobsNow() {
-  return request("/jobs/ingest/reliefweb", { method: "POST" });
-}
-
-export async function fetchAkaziJobsNow() {
-  return request("/jobs/ingest/akazi", { method: "POST" });
-}
-
-export async function fetchImyanyaJobsNow() {
-  return request("/jobs/ingest/imyanya", { method: "POST" });
-}
-
-export async function fetchReliefWebRssJobsNow() {
-  return request("/jobs/ingest/reliefweb-rss", { method: "POST" });
+export async function fetchWeWorkRemotelyJobsNow() {
+  return request("/jobs/ingest", { method: "POST" });
 }
 
 export async function publishAllDraftJobsNow() {

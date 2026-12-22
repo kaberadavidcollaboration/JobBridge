@@ -2,10 +2,8 @@ import { Router } from "express";
 import { pool } from "../lib/db.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { slugifyJob, validateJobPayload } from "../lib/job-validation.js";
-import { syncReliefWebApiJobs } from "../ingestion/sync-reliefweb-api.js";
-import { syncAkaziJobs } from "../ingestion/akazi.js";
-import { syncImyanyaJobs } from "../ingestion/sync-imyanya.js";
-import { syncReliefWebRssJobs } from "../ingestion/sync-reliefweb-rss.js";
+import { runJobSources } from "../ingestion/run.js";
+import { weWorkRemotelySources } from "../ingestion/sources.js";
 import { findMatchingJob } from "../lib/job-deduplication.js";
 import { publishAllDraftJobs } from "../lib/job-publishing.js";
 
@@ -255,24 +253,9 @@ router.get("/manage", authenticate, requireRole("employer", "admin"), async (req
   return res.json({ jobs: rows });
 });
 
-router.post("/ingest/reliefweb", authenticate, requireRole("admin"), async (_req, res) => {
-  const result = await syncReliefWebApiJobs();
-  return res.json({ message: "ReliefWeb API import complete.", ...result });
-});
-
-router.post("/ingest/akazi", authenticate, requireRole("admin"), async (_req, res) => {
-  const result = await syncAkaziJobs();
-  return res.json({ message: "Akazi Rwanda import complete.", ...result });
-});
-
-router.post("/ingest/imyanya", authenticate, requireRole("admin"), async (_req, res) => {
-  const result = await syncImyanyaJobs();
-  return res.json({ message: "Imyanya RSS import complete.", ...result });
-});
-
-router.post("/ingest/reliefweb-rss", authenticate, requireRole("admin"), async (_req, res) => {
-  const result = await syncReliefWebRssJobs();
-  return res.json({ message: "ReliefWeb RSS import complete.", ...result });
+router.post("/ingest", authenticate, requireRole("admin"), async (_req, res) => {
+  const result = await runJobSources({ sourceList: weWorkRemotelySources });
+  return res.json({ message: "We Work Remotely import complete.", ...result });
 });
 router.post("/publish-all", authenticate, requireRole("admin"), async (_req, res) => {
   const published = await publishAllDraftJobs();

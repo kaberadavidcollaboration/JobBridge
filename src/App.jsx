@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, fetchAkaziJobsNow, fetchImyanyaJobsNow, fetchReliefWebJobsNow, fetchReliefWebRssJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
+import { createJob, deleteJob, fetchWeWorkRemotelyJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
@@ -852,18 +852,23 @@ function SourcesPage() {
   const sources = [
     {
       name: "ReliefWeb",
-      description: "Worldwide humanitarian and emergency-response job opportunities.",
+      description: "Rwanda humanitarian and emergency-response job opportunities.",
       url: "https://reliefweb.int/jobs",
     },
     {
-      name: "Akazi Rwanda",
-      description: "Job opportunities listed by organizations in Rwanda.",
-      url: "https://www.akazirwanda.rw/jobs",
+      name: "We Work Remotely",
+      description: "Remote roles from selected We Work Remotely RSS categories.",
+      url: "https://weworkremotely.com",
     },
     {
-      name: "Imyanya",
-      description: "Rwanda jobs and career opportunities curated by Imyanya.",
-      url: "https://imyanya.rw/jobs-by-career",
+      name: "Jobicy",
+      description: "Remote job opportunities from Jobicy's public feed.",
+      url: "https://jobicy.com/jobs",
+    },
+    {
+      name: "Himalayas",
+      description: "Remote job opportunities from Himalayas' public RSS feed.",
+      url: "https://himalayas.app/jobs",
     },
     {
       name: "Devex",
@@ -1437,107 +1442,25 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
   };
 
-  const handleFetchJobsNow = async () => {
-    if (!beginAction("fetch-reliefweb")) return;
+  const handleFetchWeWorkRemotelyNow = async () => {
+    if (!beginAction("fetch-wwr")) return;
     setDashboardError("");
     setFormError("");
     setNotice("");
+
     try {
-      const result = await fetchReliefWebJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`ReliefWeb jobs fetch complete: ${result.imported} imported or updated; ${result.skipped} skipped.`);
+      const result = await fetchWeWorkRemotelyJobsNow();
+      const status = result.results
+        .map((source) => `${source.source}: found ${source.found}, new ${source.new}, failed ${source.failed}`)
+        .join(" | ");
+      setManagedJobs(await getManagedJobs());
+      setNotice(`We Work Remotely import complete. ${status}`);
+      const failures = result.results
+        .filter((source) => source.failed > 0)
+        .map((source) => `${source.source}: ${source.error || `${source.failed} listing(s) failed`}`);
+      if (failures.length) setDashboardError(failures.join(" | "));
     } catch (error) {
       setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchAkaziJobsNow = async () => {
-    if (!beginAction("fetch-akazi")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-    try {
-      const result = await fetchAkaziJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`Akazi Rwanda fetch complete: ${result.imported} imported or updated; ${result.skipped} duplicates or invalid listings skipped.`);
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchImyanyaJobsNow = async () => {
-    if (!beginAction("fetch-imyanya")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-    try {
-      const result = await fetchImyanyaJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`Imyanya RSS fetch complete: ${result.imported} imported or updated; ${result.skipped} duplicates or invalid listings skipped.`);
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchReliefWebRssJobsNow = async () => {
-    if (!beginAction("fetch-reliefweb-rss")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-    try {
-      const result = await fetchReliefWebRssJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`ReliefWeb RSS engine complete: ${result.fetched} fetched; ${result.imported} imported or updated; ${result.skipped} skipped.`);
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchAllSourcesNow = async () => {
-    if (!beginAction("fetch-all")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-
-    const sources = [
-      { name: "ReliefWeb API", fetch: fetchReliefWebJobsNow },
-      { name: "ReliefWeb RSS", fetch: fetchReliefWebRssJobsNow },
-      { name: "Akazi Rwanda", fetch: fetchAkaziJobsNow },
-      { name: "Imyanya RSS", fetch: fetchImyanyaJobsNow },
-    ];
-    const completed = [];
-    const failures = [];
-
-    try {
-      for (const source of sources) {
-        try {
-          const result = await source.fetch();
-          completed.push(`${source.name}: ${result.imported} imported or updated, ${result.skipped} skipped`);
-        } catch (error) {
-          failures.push(`${source.name}: ${error.message}`);
-        }
-      }
-
-      try {
-        setManagedJobs(await getManagedJobs());
-      } catch (error) {
-        failures.push(`Refresh listings: ${error.message}`);
-      }
-
-      if (completed.length) setNotice(`Fetch-all complete. ${completed.join(" | ")}`);
-      if (failures.length) setDashboardError(`Some fetch actions failed. ${failures.join(" | ")}`);
     } finally {
       endAction();
     }
@@ -1623,25 +1546,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         </div>
         {isAdmin && (
           <div className="dashboard-ingest-actions">
-            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchAllSourcesNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-all" ? "loader" : "refresh"} className={activeAction === "fetch-all" ? "is-spinning" : ""} />
-              {activeAction === "fetch-all" ? "Fetching all job sources..." : "Fetch all job sources"}
-            </button>
-            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-reliefweb" ? "loader" : "download"} className={activeAction === "fetch-reliefweb" ? "is-spinning" : ""} />
-              {activeAction === "fetch-reliefweb" ? "Fetching ReliefWeb jobs..." : "Fetch ReliefWeb jobs"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchReliefWebRssJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-reliefweb-rss" ? "loader" : "refresh"} className={activeAction === "fetch-reliefweb-rss" ? "is-spinning" : ""} />
-              {activeAction === "fetch-reliefweb-rss" ? "Fetching ReliefWeb RSS..." : "Fetch ReliefWeb RSS (New Engine)"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchAkaziJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-akazi" ? "loader" : "download"} className={activeAction === "fetch-akazi" ? "is-spinning" : ""} />
-              {activeAction === "fetch-akazi" ? "Fetching Akazi jobs..." : "Fetch Akazi Rwanda jobs"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchImyanyaJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-imyanya" ? "loader" : "download"} className={activeAction === "fetch-imyanya" ? "is-spinning" : ""} />
-              {activeAction === "fetch-imyanya" ? "Fetching Imyanya RSS..." : "Fetch Imyanya RSS jobs"}
+            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchWeWorkRemotelyNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "fetch-wwr" ? "loader" : "refresh"} className={activeAction === "fetch-wwr" ? "is-spinning" : ""} />
+              {activeAction === "fetch-wwr" ? "Importing We Work Remotely jobs..." : "Import We Work Remotely jobs"}
             </button>
             <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={isBusy}>
               <MenuIcon name={activeAction === "publish" ? "loader" : "send"} className={activeAction === "publish" ? "is-spinning" : ""} />

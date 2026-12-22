@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=20.6.0"
+  },
   "scripts": {
     "dev": "node --watch scripts/dev.js",
     "start": "node src/index.js",
@@ -11,8 +14,8 @@
     "db:migrate:job-deduplication": "node scripts/migrate-targeted.js 004_jobs_deduplication.sql",
     "db:migrate:job-content": "node scripts/migrate-targeted.js 006_job_descriptions_and_images.sql",
     "db:migrate:job-taxonomy": "node scripts/migrate-targeted.js 007_job_classification_taxonomy.sql",
-    "ingest:reliefweb": "node scripts/ingest-reliefweb.js",
-    "ingest:imyanya": "node scripts/ingest-imyanya.js",
+    "db:migrate:job-source-url": "node scripts/migrate-targeted.js 008_jobs_source_url_upsert.sql",
+    "ingest": "node src/ingestion/run.js",
     "test:seed:local": "node scripts/seed-local-test-jobs.js",
     "test:cleanup:local": "node scripts/cleanup-local-test-jobs.js",
     "test": "node --test"
@@ -24,6 +27,7 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.1.0",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "rss-parser": "^3.13.0"
   }
 }
