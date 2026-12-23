@@ -6,7 +6,7 @@ const supabaseCa = readFileSync(new URL("../../supabase-ca.crt", import.meta.url
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false, ca: supabaseCa },
+  ssl: { rejectUnauthorized: true, ca: supabaseCa },
   max: 5,
   idleTimeoutMillis: 60_000,
   connectionTimeoutMillis: 60_000,

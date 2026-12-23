@@ -39,11 +39,17 @@ async function request(path, { method = "GET", body } = {}) {
 }
 
 export async function getJobs() {
-  const payload = await request("/jobs?limit=100");
-  if (!Array.isArray(payload?.jobs)) {
-    throw new Error("API response did not contain a jobs list.");
+  const jobs = [];
+  const limit = 100;
+  for (let offset = 0; offset < 10_000; offset += limit) {
+    const payload = await request(`/jobs?limit=${limit}&offset=${offset}`);
+    if (!Array.isArray(payload?.jobs)) {
+      throw new Error("API response did not contain a jobs list.");
+    }
+    jobs.push(...payload.jobs);
+    if (payload.jobs.length < limit) break;
   }
-  return payload.jobs;
+  return jobs;
 }
 
 export async function getManagedJobs() {

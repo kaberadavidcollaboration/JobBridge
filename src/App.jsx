@@ -1,7 +1,7 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { createJob, deleteJob, fetchWeWorkRemotelyJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
-import { getCurrentProfile, isSupabaseConfigured, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
+import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
   ORGANISATION_TYPES, DATE_POSTED_OPTIONS, CLOSING_DATE_OPTIONS,
@@ -108,7 +108,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn })
         </nav>
         <div className="sidebar-promo">
           <MenuIcon name="sparkles" className="sidebar-promo-mark" />
-          <div className="sidebar-label"><strong>Find work that matters</strong><p>Verified opportunities around the world.</p></div>
+          <div className="sidebar-label"><strong>Find work that matters</strong><p>Curated public opportunities from organizations worldwide.</p></div>
         </div>
         {isLoggedIn
           ? <SignOutButton className="sidebar-login-link sidebar-signout" onMobileClose={onMobileClose} />
@@ -183,6 +183,24 @@ function deadlineLabel(job) {
   const daysLeft = Math.ceil((new Date(job.deadline_at).getTime() - Date.now()) / 86400000);
   if (daysLeft <= 7) return `Closes in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`;
   return `Closes ${formatDate(job.deadline_at, { day: "numeric", month: "short" })}`;
+}
+
+function formatSalary(job) {
+  if (!job.currency || (job.salary_min == null && job.salary_max == null)) return "";
+  try {
+    const formatter = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: job.currency,
+      maximumFractionDigits: 0,
+    });
+    if (job.salary_min != null && job.salary_max != null) {
+      return `${formatter.format(job.salary_min)}–${formatter.format(job.salary_max)}`;
+    }
+    if (job.salary_min != null) return `From ${formatter.format(job.salary_min)}`;
+    return `Up to ${formatter.format(job.salary_max)}`;
+  } catch {
+    return "";
+  }
 }
 
 function getSavedJobs() {
@@ -278,6 +296,9 @@ function JobCard({ job }) {
       <div className="job-meta">
         <span><MenuIcon name="map-pin" /> {job.location}</span>
         <span><MenuIcon name="briefcase" /> {job.contract_type}</span>
+        {job.employment_schedule && job.employment_schedule !== "not specified" && (
+          <span>{job.employment_schedule}</span>
+        )}
         <span><MenuIcon name="calendar" /> Posted {formatDate(job.posted_at, { day: "numeric", month: "short" })}</span>
       </div>
       <div className="job-tags">
@@ -285,12 +306,14 @@ function JobCard({ job }) {
         {(job.sectors && job.sectors[0]) && <span className="job-tag">{job.sectors[0]}</span>}
         {job.seniority_level && <span className="job-tag">{job.seniority_level}</span>}
         {job.work_arrangement && job.work_arrangement !== "Not specified" && <span className="job-tag">{job.work_arrangement}</span>}
+        {formatSalary(job) && <span className="job-tag job-tag-salary">{formatSalary(job)}</span>}
         {(job.skills && job.skills.slice(0, 2)) && job.skills.slice(0, 2).map((skill, idx) => <span key={idx} className="job-tag">{skill}</span>)}
       </div>
       <p className="job-summary">{job.summary}</p>
       <div className="job-card-footer">
         <div className="card-footer-info">
           <span className={`deadline ${isExpired(job) ? "deadline-expired" : ""}`}>{deadlineLabel(job)}</span>
+          {job.source_name && <span className="source-attribution">Source: {job.source_name}</span>}
         </div>
         <div className="job-card-actions">
           <Link className="button button-secondary" to={`/jobs/${job.slug}`}>View job</Link>
@@ -432,21 +455,14 @@ function FilterPanel({
       />
 
       {activeFilters.length > 0 && (
-        <div className="filter-chips" style={{ marginTop: 20 }}>
-          <p className="filter-label" style={{ marginBottom: 8, fontSize: 10 }}>Active filters:</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div className="filter-chips">
+          <p className="filter-label">Active filters:</p>
+          <div className="filter-chip-list">
             {activeFilters.map((filter, index) => (
-              <span key={index} style={{
-                background: "#eff6ff",
-                border: "1px solid #bfdbfe",
-                color: "#1d4ed8",
-                padding: "4px 8px",
-                borderRadius: 12,
-                fontSize: 10,
-                fontWeight: 600,
-              }}>{filter}</span>
+              <span className="filter-chip" key={`${filter}-${index}`}>{filter}</span>
             ))}
             <button
+              className="filter-reset"
               onClick={() => {
                 setLocationFilter("All locations");
                 setCountryFilter(null);
@@ -461,16 +477,6 @@ function FilterPanel({
                 setClosingDateFilter("any");
                 setExperienceFilter("any");
                 setSkillsFilter("");
-              }}
-              style={{
-                background: "#fef2f2",
-                border: "1px solid #fecaca",
-                color: "#b91c1c",
-                padding: "4px 8px",
-                borderRadius: 12,
-                fontSize: 10,
-                fontWeight: 600,
-                cursor: "pointer",
               }}
             >
               Reset all
@@ -507,8 +513,32 @@ function JobBrowseNav() {
   );
 }
 
+function JobCollection({ eyebrow, title, jobs, onBrowse }) {
+  if (!jobs?.length) return null;
+
+  return (
+    <section className="job-collection" aria-labelledby={`collection-${eyebrow.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+      <div className="collection-heading">
+        <div>
+          <p className="eyebrow-small">{eyebrow}</p>
+          <h2 id={`collection-${eyebrow.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{title}</h2>
+        </div>
+        {onBrowse && (
+          <button className="collection-link" type="button" onClick={onBrowse}>
+            Browse all <span aria-hidden="true">→</span>
+          </button>
+        )}
+      </div>
+      <div className="job-collection-grid">
+        {jobs.slice(0, 3).map((job) => <JobCard key={job.id} job={job} />)}
+      </div>
+    </section>
+  );
+}
+
 function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const query = searchParams.get("q") || "";
 
   // Filter state
@@ -527,6 +557,10 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [skillsFilter, setSkillsFilter] = useState("");
   const [sort, setSort] = useState("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [heroSearch, setHeroSearch] = useState(query);
+  const [heroLocation, setHeroLocation] = useState("");
+
+  useEffect(() => setHeroSearch(query), [query]);
 
   // Derived filter lists from jobs
   const organizations = [...new Set(jobs.map((job) => job.organization))].sort();
@@ -538,6 +572,18 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const organisationTypes = [...new Set(jobs.map((job) => job.organisation_type).filter(Boolean))].sort();
   const allSkills = [...new Set(jobs.flatMap((job) => job.skills || []).filter(Boolean))].sort();
   const allCountries = [...new Set(jobs.map((job) => job.country_code).filter(Boolean))].sort();
+  const categoryOptions = [...new Set(
+    jobs.flatMap((job) => [job.job_function_primary, ...(job.sectors || [])]).filter(Boolean),
+  )].slice(0, 8);
+  const remoteJobs = jobs.filter((job) =>
+    /remote/i.test(job.work_arrangement || "") ||
+    /remote/i.test(job.location_type || "") ||
+    /remote/i.test(job.location || ""),
+  ).slice(0, 3);
+  const featuredJobs = [...jobs]
+    .filter((job) => !isExpired(job))
+    .sort((a, b) => new Date(b.posted_at) - new Date(a.posted_at))
+    .slice(0, 3);
 
   const now = Date.now();
   const visibleJobs = useMemo(() => {
@@ -606,14 +652,84 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
     <>
       <section className="hero">
         <div className="hero-inner">
-          <p className="eyebrow"><MenuIcon name="sparkles" className="eyebrow-star" /> YOUR NEXT OPPORTUNITY STARTS HERE</p>
-          <h1>Good work.<br /><span>Anywhere.</span></h1>
-          <p className="hero-copy">Discover meaningful opportunities with trusted organizations around the world.</p>
+          <div className="hero-copy-block">
+            <p className="eyebrow"><MenuIcon name="briefcase" className="eyebrow-star" /> OPPORTUNITIES ACROSS AFRICA AND BEYOND</p>
+            <h1>Find work that<br /><span>moves you forward.</span></h1>
+            <p className="hero-copy">Discover openings from organizations and public job sources, then apply directly on the official portal.</p>
+          </div>
+          <form
+            className="hero-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const nextQuery = heroSearch.trim();
+              setLocationFilter(heroLocation.trim() || "All locations");
+              navigate(nextQuery ? `/?q=${encodeURIComponent(nextQuery)}` : "/");
+            }}
+          >
+            <label className="hero-search-field">
+              <span>What</span>
+              <div>
+                <MenuIcon name="search" />
+                <input
+                  type="search"
+                  value={heroSearch}
+                  onChange={(event) => setHeroSearch(event.target.value)}
+                  placeholder="Job title, skill, or organization"
+                  aria-label="Job title, skill, or organization"
+                />
+              </div>
+            </label>
+            <label className="hero-search-field hero-search-location">
+              <span>Where</span>
+              <div>
+                <MenuIcon name="map-pin" />
+                <input
+                  type="text"
+                  value={heroLocation}
+                  onChange={(event) => setHeroLocation(event.target.value)}
+                  placeholder="City or country"
+                  aria-label="City or country"
+                />
+              </div>
+            </label>
+            <button className="hero-search-button" type="submit">
+              <MenuIcon name="search" />
+              Search jobs
+            </button>
+          </form>
         </div>
       </section>
 
       <main className="page-shell">
         <JobBrowseNav />
+        {categoryOptions.length > 0 && (
+          <section className="category-discovery" aria-labelledby="category-discovery-title">
+            <div className="category-heading">
+              <p className="eyebrow-small">EXPLORE BY FIELD</p>
+              <h2 id="category-discovery-title">Roles across professional fields</h2>
+            </div>
+            <div className="category-list">
+              {categoryOptions.map((category) => (
+                <button
+                  className="category-chip"
+                  type="button"
+                  key={category}
+                  onClick={() => {
+                    const isJobFunction = jobs.some((job) => job.job_function_primary === category);
+                    setJobFunctionFilter(isJobFunction ? category : "");
+                    setSectorFilter(isJobFunction ? "" : category);
+                    setFiltersOpen(true);
+                    document.getElementById("job-filters")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  <span>{category}</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <div className="location-strip" aria-label="Filter by country">
           {COUNTRY_OPTIONS.map((c) => {
             if (!c.code) return null;
@@ -628,6 +744,31 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
             );
           })}
         </div>
+        {!loading && !jobsError && !query && (
+          <div className="discovery-sections">
+            <JobCollection
+              eyebrow="NEWLY PUBLISHED"
+              title="Recent opportunities"
+              jobs={featuredJobs}
+              onBrowse={() => {
+                setSort("newest");
+                document.querySelector(".results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            />
+            {remoteJobs.length > 0 && (
+              <JobCollection
+                eyebrow="WORK FROM ANYWHERE"
+                title="Remote opportunities"
+                jobs={remoteJobs}
+                onBrowse={() => {
+                  setWorkArrangementFilter("Remote");
+                  setFiltersOpen(true);
+                  document.querySelector(".results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              />
+            )}
+          </div>
+        )}
         <div className={`board-layout ${filtersOpen ? "board-layout-filter-open" : "board-layout-filter-hidden"}`}>
           {filtersOpen && (
             <FilterPanel
@@ -702,20 +843,51 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
                 ? visibleJobs.map((job) => <JobCard key={job.id} job={job} />)
                 : <div className="empty-state"><MenuIcon name="search-off" className="empty-icon" /><h3>No matching opportunities</h3><p>Try a different keyword or clear one of your filters.</p></div>}
             </div>
-            <p className="demo-disclaimer">Check the employer portal for current openings and full details.</p>
+            <p className="demo-disclaimer">Always confirm the role, deadline, and application process on the official employer or source portal.</p>
           </section>
         </div>
+        <section className="discovery-trust" aria-labelledby="discovery-trust-title">
+          <div className="trust-heading">
+            <p className="eyebrow-small">HOW JOBBRIDGE WORKS</p>
+            <h2 id="discovery-trust-title">From discovery to application, with less friction</h2>
+          </div>
+          <div className="trust-grid">
+            <article>
+              <span>01</span>
+              <h3>Discover opportunities</h3>
+              <p>Browse roles from public sources and approved employer submissions.</p>
+            </article>
+            <article>
+              <span>02</span>
+              <h3>Review clearly</h3>
+              <p>Compare location, role, source, deadline, and available job details in one place.</p>
+            </article>
+            <article>
+              <span>03</span>
+              <h3>Apply on the official portal</h3>
+              <p>Continue directly to the employer or source application destination.</p>
+            </article>
+          </div>
+        </section>
       </main>
       <Footer />
     </>
   );
 }
 
-function JobDetailPage() {
+function JobDetailPage({ jobs = [] }) {
   const { slug } = useParams();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [jobError, setJobError] = useState("");
+  const [saved, setSaved] = useState(() => getSavedJobs().includes(slug));
+  const [saveError, setSaveError] = useState("");
+
+  useEffect(() => {
+    const syncSavedState = () => setSaved(getSavedJobs().includes(slug));
+    window.addEventListener("jobbridge-saved-change", syncSavedState);
+    return () => window.removeEventListener("jobbridge-saved-change", syncSavedState);
+  }, [slug]);
 
   useEffect(() => {
     let active = true;
@@ -747,6 +919,26 @@ function JobDetailPage() {
     return <main className="not-found"><p className="eyebrow-small">OPPORTUNITY NOT FOUND</p><h1>This job may have moved.</h1><p>Browse current opportunities to find another role.</p><Link className="button button-primary" to="/">Back to jobs</Link></main>;
   }
   const expired = isExpired(job);
+  const relatedJobs = jobs
+    .filter((candidate) =>
+      candidate.slug !== job.slug &&
+      !isExpired(candidate) &&
+      (
+        candidate.organization === job.organization ||
+        candidate.job_function_primary === job.job_function_primary ||
+        (candidate.sectors || []).some((sector) => (job.sectors || []).includes(sector))
+      ),
+    )
+    .slice(0, 3);
+  const toggleSaved = () => {
+    setSaveError("");
+    try {
+      const next = saveJob(job);
+      setSaved(next.includes(job.slug));
+    } catch (error) {
+      setSaveError(`Could not update saved jobs: ${error.message}`);
+    }
+  };
   return (
     <>
       <main className="detail-shell">
@@ -757,7 +949,18 @@ function JobDetailPage() {
             <div className="detail-org-row">
               <OrganizationImage job={job} large />
               <p className="organization-name">{job.organization}</p>
+              <button
+                className={`detail-save-button ${saved ? "detail-save-button-active" : ""}`}
+                type="button"
+                aria-label={saved ? `Remove ${job.title} from saved jobs` : `Save ${job.title}`}
+                aria-pressed={saved}
+                onClick={toggleSaved}
+              >
+                <MenuIcon name="bookmark" />
+                <span>{saved ? "Saved" : "Save job"}</span>
+              </button>
             </div>
+            {saveError && <p className="save-error" role="alert">{saveError}</p>}
             <h1>{job.title}</h1>
             <div className="detail-meta">
               <span><MenuIcon name="map-pin" /> {job.location}</span>
@@ -805,21 +1008,14 @@ function JobDetailPage() {
                 <div><dt>Experience</dt><dd>{job.experience_min_years !== null && job.experience_min_years !== undefined ? `${job.experience_min_years}+ years` : "Not specified"}</dd></div>
                 <div><dt>Posted</dt><dd>{formatDate(job.posted_at)}</dd></div>
                 <div><dt>Deadline</dt><dd className={expired ? "deadline-expired" : "deadline"}>{formatDate(job.deadline_at)}</dd></div>
+                {job.source_name && <div><dt>Source</dt><dd>{job.source_name}</dd></div>}
               </dl>
               {(job.skills && job.skills.length) && (
-                <div style={{ marginTop: 12 }}>
-                  <p className="eyebrow-small" style={{ marginBottom: 6 }}>Skills</p>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <div className="detail-skills">
+                  <p className="eyebrow-small">Skills</p>
+                  <div className="detail-skill-list">
                     {job.skills.map((skill, index) => (
-                      <span key={index} style={{
-                        background: "#eff6ff",
-                        border: "1px solid #bfdbfe",
-                        color: "#1d4ed8",
-                        padding: "4px 8px",
-                        borderRadius: 10,
-                        fontSize: 10,
-                        fontWeight: 600,
-                      }}>{skill}</span>
+                      <span className="detail-skill" key={`${skill}-${index}`}>{skill}</span>
                     ))}
                   </div>
                 </div>
@@ -830,6 +1026,17 @@ function JobDetailPage() {
             </div>
           </aside>
         </div>
+        {relatedJobs.length > 0 && (
+          <section className="related-opportunities" aria-labelledby="related-opportunities-title">
+            <div className="related-heading">
+              <p className="eyebrow-small">CONTINUE EXPLORING</p>
+              <h2 id="related-opportunities-title">Related opportunities</h2>
+            </div>
+            <div className="related-grid">
+              {relatedJobs.map((relatedJob) => <JobCard key={relatedJob.id} job={relatedJob} />)}
+            </div>
+          </section>
+        )}
       </main>
       <Footer />
     </>
@@ -919,21 +1126,9 @@ function LoginPage() {
   const authPopupRef = useRef(null);
   const popupWatchRef = useRef(null);
   const providers = [
-    {
-      id: "google",
-      name: "Google",
-      logo: "https://d8it4huxumps7.cloudfront.net/uploads/images/google-logo-icon.webp",
-    },
-    {
-      id: "linkedin",
-      name: "LinkedIn",
-      logo: "https://d8it4huxumps7.cloudfront.net/uploads/images/664ecbbb1335e_linkedin_fav.png",
-    },
-    {
-      id: "microsoft",
-      name: "Microsoft",
-      logo: "https://d8it4huxumps7.cloudfront.net/uploads/images/69099ee004fa4_microsoft_logo.png?d=50x50",
-    },
+    { id: "google", name: "Google" },
+    { id: "linkedin", name: "LinkedIn" },
+    { id: "microsoft", name: "Microsoft" },
   ];
 
   const clearPopupWatch = () => {
@@ -1112,7 +1307,18 @@ function LoginPage() {
 
   return (
     <main className="login-shell">
-      <section className="login-card" aria-labelledby="login-title">
+      <div className="login-layout">
+        <aside className="login-story" aria-label="JobBridge account benefits">
+          <Link className="login-brand login-brand-story" to="/" aria-label="JobBridge home"><img src="/logo.png" alt="JobBridge" /></Link>
+          <p className="eyebrow-small">YOUR JOB SEARCH, ORGANIZED</p>
+          <h2>Keep promising opportunities close.</h2>
+          <ul>
+            <li>Save roles for later</li>
+            <li>Return to relevant listings quickly</li>
+            <li>Open one focused employer dashboard</li>
+          </ul>
+        </aside>
+        <section className="login-card" aria-labelledby="login-title">
         <Link className="login-brand" to="/" aria-label="JobBridge home"><img src="/logo.png" alt="JobBridge" /></Link>
         <p className="eyebrow-small">WELCOME BACK</p>
         <h1 id="login-title">Log in to JobBridge</h1>
@@ -1126,7 +1332,7 @@ function LoginPage() {
               disabled={Boolean(pendingProvider) || isSubmitting}
               onClick={() => handleProviderSignIn(provider)}
             >
-              <img src={provider.logo} alt="" />
+              <span className="social-login-provider-mark" aria-hidden="true">{provider.name.slice(0, 1)}</span>
               <span>{pendingProvider === provider.id ? "Opening sign-in..." : `Continue with ${provider.name}`}</span>
             </button>
           ))}
@@ -1163,7 +1369,24 @@ function LoginPage() {
           <label htmlFor="login-password">Password</label>
           <input id="login-password" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required />
           <div className="login-options">
-            <button type="button" onClick={() => setAuthNotice("Password recovery is not available yet.")}>Forgot password?</button>
+            <button
+              type="button"
+              onClick={async () => {
+                const email = document.getElementById("login-email")?.value?.trim();
+                if (!email) {
+                  setAuthNotice("Enter your email address before requesting password recovery.");
+                  return;
+                }
+                try {
+                  await sendPasswordReset(email);
+                  setAuthNotice("Password recovery instructions were sent if the account exists.");
+                } catch (error) {
+                  setAuthNotice(`Password recovery failed: ${error.message}`);
+                }
+              }}
+            >
+              Forgot password?
+            </button>
           </div>
           <button className="button button-primary" type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Signing in..." : "Continue with Email"}
@@ -1171,7 +1394,8 @@ function LoginPage() {
         </form>
         {authNotice && <p className="login-notice" role="status">{authNotice}</p>}
         <p className="login-signup">Accounts are created by invitation through JobBridge administrators.</p>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }
@@ -1323,6 +1547,8 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [activeAction, setActiveAction] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [managedSearch, setManagedSearch] = useState("");
+  const [managedStatus, setManagedStatus] = useState("all");
   const isAdmin = user?.role === "admin";
   const isBusy = Boolean(activeAction);
 
@@ -1370,6 +1596,8 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         ...current,
         [name]: value.split(",").map((s) => s.trim()).filter(Boolean),
       }));
+    } else if (name === "experience_min_years" || name === "salary_min" || name === "salary_max") {
+      setForm((current) => ({ ...current, [name]: value === "" ? null : Number(value) }));
     } else {
       setForm((current) => ({ ...current, [name]: value }));
     }
@@ -1396,6 +1624,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         location: form.location,
         location_type: form.location_type,
         contract_type: form.contract_type,
+        employment_schedule: form.employment_schedule,
         category: form.category,
         summary: form.summary,
         description: form.description,
@@ -1406,6 +1635,19 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         deadline_at: form.deadline_at || null,
         responsibilities: (form.responsibilities || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
         qualifications: (form.qualifications || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+        sectors: form.sectors || [],
+        experience_min_years: form.experience_min_years,
+        skills: form.skills || [],
+        salary_min: form.salary_min,
+        salary_max: form.salary_max,
+        ...(form.job_function_primary ? { job_function_primary: form.job_function_primary } : {}),
+        ...(form.seniority_level ? { seniority_level: form.seniority_level } : {}),
+        ...(form.work_arrangement ? { work_arrangement: form.work_arrangement } : {}),
+        ...(form.organisation_type ? { organisation_type: form.organisation_type } : {}),
+        ...(form.country_code?.trim() ? { country_code: form.country_code.trim() } : {}),
+        ...(form.city?.trim() ? { city: form.city.trim() } : {}),
+        ...(form.duty_station?.trim() ? { duty_station: form.duty_station.trim() } : {}),
+        ...(form.currency?.trim() ? { currency: form.currency.trim() } : {}),
         ...(isAdmin ? { status: form.status } : {}),
       };
       const { job } = editingSlug
@@ -1530,6 +1772,14 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   }
 
   const canEditJob = (job) => isAdmin || job.status === "draft";
+  const filteredManagedJobs = managedJobs.filter((job) => {
+    const matchesStatus = managedStatus === "all" || job.status === managedStatus;
+    const search = managedSearch.trim().toLowerCase();
+    const matchesSearch = !search ||
+      [job.title, job.organization, job.location, job.source_name]
+        .some((value) => typeof value === "string" && value.toLowerCase().includes(search));
+    return matchesStatus && matchesSearch;
+  });
   const jobStats = [
     { label: "Listings shown", value: managedJobs.length },
     { label: "Active", value: managedJobs.filter((job) => job.status === "active").length },
@@ -1585,7 +1835,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           <label>Responsibilities<textarea name="responsibilities" value={form.responsibilities} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
           <label>Qualifications<textarea name="qualifications" value={form.qualifications} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
 
-          <label className="dashboard-form-wide" style={{ marginTop: 20 }}>
+          <label className="dashboard-form-wide classification-heading">
             <strong className="form-section-label">Classification</strong>
           </label>
           <label>Job function (primary)<select name="job_function_primary" value={form.job_function_primary || ""} onChange={updateForm}><option value="">Not specified</option>{JOB_FUNCTIONS.map((fn) => <option key={fn} value={fn}>{fn}</option>)}</select></label>
@@ -1623,11 +1873,36 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       <section className="dashboard-panel" aria-labelledby="managed-jobs-title">
         <div className="dashboard-list-heading">
           <h2 id="managed-jobs-title">{isAdmin ? "All job listings" : "Your submissions"}</h2>
-          <span>{managedJobs.length} shown</span>
+          <span>{filteredManagedJobs.length} of {managedJobs.length} shown</span>
         </div>
-        {managedJobs.length ? (
+        <div className="managed-toolbar" aria-label="Filter managed listings">
+          <label className="managed-search">
+            <MenuIcon name="search" />
+            <input
+              type="search"
+              value={managedSearch}
+              onChange={(event) => setManagedSearch(event.target.value)}
+              placeholder="Search listings"
+              aria-label="Search managed listings"
+            />
+          </label>
+          <div className="managed-status-tabs" role="group" aria-label="Listing status">
+            {["all", "active", "draft", "closed"].map((status) => (
+              <button
+                type="button"
+                key={status}
+                className={managedStatus === status ? "managed-status-active" : ""}
+                aria-pressed={managedStatus === status}
+                onClick={() => setManagedStatus(status)}
+              >
+                {status === "all" ? "All" : status}
+              </button>
+            ))}
+          </div>
+        </div>
+        {filteredManagedJobs.length ? (
           <div className="dashboard-job-list">
-            {managedJobs.map((job) => (
+            {filteredManagedJobs.map((job) => (
               <article className="dashboard-job" key={job.id}>
                 <div>
                   <h3>{job.title}</h3>
@@ -1651,7 +1926,10 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
             ))}
           </div>
         ) : (
-          <div className="empty-state dashboard-empty"><h3>No listings yet</h3><p>Create your first listing using the form above.</p></div>
+          <div className="empty-state dashboard-empty">
+            <h3>{managedJobs.length ? "No listings match" : "No listings yet"}</h3>
+            <p>{managedJobs.length ? "Try another status or search term." : "Create your first listing using the form above."}</p>
+          </div>
         )}
       </section>
     </main>
@@ -1745,7 +2023,7 @@ export default function App() {
           <Route path="/jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
           <Route path="/internships" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} menuMode="internships" />} />
           <Route path="/graduate-jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} menuMode="graduate" />} />
-          <Route path="/jobs/:slug" element={<JobDetailPage />} />
+          <Route path="/jobs/:slug" element={<JobDetailPage jobs={jobs} />} />
           <Route path="/saved" element={<SavedPage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
           <Route path="/dashboard" element={<DashboardPage jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} />} />
           <Route path="/admin/dashboard" element={<DashboardPage requiredRole="admin" />} />

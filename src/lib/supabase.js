@@ -38,6 +38,16 @@ export async function signOut() {
   if (error) throw error;
 }
 
+export async function sendPasswordReset(email) {
+  if (!supabase) {
+    throw new Error("Supabase sign-in is not configured.");
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/login`,
+  });
+  if (error) throw error;
+}
+
 export async function getCurrentProfile() {
   if (!supabase) {
     throw new Error("Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable sign-in.");
