@@ -1,8 +1,0 @@
-# Server-only configuration. Never expose DATABASE_URL to the frontend.
-PORT=3001
-CLIENT_ORIGIN=http://localhost:5173
-SUPABASE_URL=https://qtstofoxouwrspkecwet.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_s-FIfIn2XeASx0eHyDkSXQ_W-2dWcYj
-DATABASE_URL=
-DATABASE_SSL=true
-RELIEFWEB_APPNAME=your-approved-reliefweb-appname

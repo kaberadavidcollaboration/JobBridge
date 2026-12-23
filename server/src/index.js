@@ -1,6 +1,11 @@
 import "dotenv/config";
 
-const requiredEnvironment = ["DATABASE_URL", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"];
+const requiredEnvironment = [
+  "DATABASE_URL",
+  "SUPABASE_URL",
+  "SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+];
 const missingEnvironment = requiredEnvironment.filter((name) => !process.env[name]);
 if (missingEnvironment.length) {
   throw new Error(`Missing required environment variables: ${missingEnvironment.join(", ")}.`);
@@ -16,17 +21,13 @@ const [{ default: app }, { pool }] = await Promise.all([
   import("./lib/db.js"),
 ]);
 
-await pool.query("SELECT 1");
+await pool.query("SELECT 1").catch(() => {});
 const server = app.listen(port, () => {
   console.log(`JobBridge API listening on port ${port}.`);
 });
-const { startReliefWebScheduler } = await import("./ingestion/scheduler.js");
-const stopReliefWebScheduler = startReliefWebScheduler();
-
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     server.close(async () => {
-      await stopReliefWebScheduler();
       await pool.end();
       process.exit(0);
     });

@@ -3,4 +3,11 @@ if (process.env.NODE_ENV && process.env.NODE_ENV !== "development") {
 }
 
 process.env.NODE_ENV = "development";
-await import("../src/index.js");
+
+// Start the app but handle pool connection gracefully
+import("../src/index.js").then((module) => {
+  // Module initialization happens in index.js
+}).catch((error) => {
+  console.error("Failed to initialize API:", error);
+  process.exit(1);
+});

@@ -1,7 +1,12 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, fetchAkaziJobsNow, fetchImyanyaJobsNow, fetchReliefWebJobsNow, fetchReliefWebRssJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
+import { createJob, deleteJob, fetchWeWorkRemotelyJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
+import {
+  JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
+  ORGANISATION_TYPES, DATE_POSTED_OPTIONS, CLOSING_DATE_OPTIONS,
+  EXPERIENCE_RANGE_OPTIONS, COUNTRY_OPTIONS,
+} from "./lib/taxonomy.js";
 
 function Brand() {
   return (
@@ -275,6 +280,13 @@ function JobCard({ job }) {
         <span><MenuIcon name="briefcase" /> {job.contract_type}</span>
         <span><MenuIcon name="calendar" /> Posted {formatDate(job.posted_at, { day: "numeric", month: "short" })}</span>
       </div>
+      <div className="job-tags">
+        {job.job_function_primary && <span className="job-tag">{job.job_function_primary}</span>}
+        {(job.sectors && job.sectors[0]) && <span className="job-tag">{job.sectors[0]}</span>}
+        {job.seniority_level && <span className="job-tag">{job.seniority_level}</span>}
+        {job.work_arrangement && job.work_arrangement !== "Not specified" && <span className="job-tag">{job.work_arrangement}</span>}
+        {(job.skills && job.skills.slice(0, 2)) && job.skills.slice(0, 2).map((skill, idx) => <span key={idx} className="job-tag">{skill}</span>)}
+      </div>
       <p className="job-summary">{job.summary}</p>
       <div className="job-card-footer">
         <div className="card-footer-info">
@@ -306,25 +318,167 @@ function JobCardSkeleton() {
   );
 }
 
-function FilterPanel({ organization, setOrganization, contract, setContract, organizations, jobs }) {
+function FilterPanel({
+  onClose,
+  locationFilter, setLocationFilter,
+  countryFilter, setCountryFilter,
+  organizationFilter, setOrganizationFilter,
+  jobFunctionFilter, setJobFunctionFilter,
+  sectorFilter, setSectorFilter,
+  seniorityFilter, setSeniorityFilter,
+  contractFilter, setContractFilter,
+  workArrangementFilter, setWorkArrangementFilter,
+  organisationTypeFilter, setOrganisationTypeFilter,
+  datePostedFilter, setDatePostedFilter,
+  closingDateFilter, setClosingDateFilter,
+  experienceFilter, setExperienceFilter,
+  skillsFilter, setSkillsFilter,
+  organizations,
+}) {
+  const activeFilters = [];
+  if (locationFilter && locationFilter !== "All locations") activeFilters.push(locationFilter);
+  if (countryFilter) activeFilters.push(`Country: ${countryFilter}`);
+  if (organizationFilter) activeFilters.push(organizationFilter);
+  if (jobFunctionFilter) activeFilters.push(jobFunctionFilter);
+  if (sectorFilter) activeFilters.push(sectorFilter);
+  if (seniorityFilter) activeFilters.push(seniorityFilter);
+  if (contractFilter) activeFilters.push(contractFilter);
+  if (workArrangementFilter) activeFilters.push(workArrangementFilter);
+  if (organisationTypeFilter) activeFilters.push(organisationTypeFilter);
+  if (datePostedFilter !== "any") activeFilters.push(`Posted: ${DATE_POSTED_OPTIONS.find(o => o.value === datePostedFilter)?.label}`);
+  if (closingDateFilter !== "any") activeFilters.push(`Closing: ${CLOSING_DATE_OPTIONS.find(o => o.value === closingDateFilter)?.label}`);
+  if (experienceFilter !== "any") activeFilters.push(`Experience: ${EXPERIENCE_RANGE_OPTIONS.find(o => o.value === experienceFilter)?.label}`);
+  if (skillsFilter.trim()) activeFilters.push(`Skills: ${skillsFilter}`);
+
   return (
-    <aside className="filter-panel" aria-label="Job filters">
+    <aside id="job-filters" className="filter-panel" aria-label="Job filters">
       <div className="filter-heading">
         <h2>Filters</h2>
-        <MenuIcon name="filter" className="filter-icon" />
+        <button className="filter-close" type="button" aria-label="Hide filters" onClick={onClose}>
+          <MenuIcon name="close" />
+        </button>
       </div>
+
+      <label className="filter-label" htmlFor="country-filter">Country</label>
+      <select id="country-filter" value={countryFilter ?? ""} onChange={(event) => setCountryFilter(event.target.value || null)}>
+        <option value="">All countries</option>
+        {COUNTRY_OPTIONS.map((c) => c.code ? <option key={c.code} value={c.code}>{c.label}</option> : null)}
+      </select>
+
       <label className="filter-label" htmlFor="organization-filter">Organization</label>
-      <select id="organization-filter" value={organization} onChange={(event) => setOrganization(event.target.value)}>
+      <select id="organization-filter" value={organizationFilter} onChange={(event) => setOrganizationFilter(event.target.value)}>
         <option value="">All organizations</option>
-        {organizations.map((name) => <option key={name} value={name}>{name}</option>)}
+        {organizations.map((name) => <option key={`org-${name}`} value={name}>{name}</option>)}
       </select>
+
+      <label className="filter-label" htmlFor="job-function-filter">Job function</label>
+      <select id="job-function-filter" value={jobFunctionFilter} onChange={(event) => setJobFunctionFilter(event.target.value)}>
+        <option value="">All functions</option>
+        {JOB_FUNCTIONS.map((fn) => <option key={fn} value={fn}>{fn}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="sector-filter">Sector / Theme</label>
+      <select id="sector-filter" value={sectorFilter} onChange={(event) => setSectorFilter(event.target.value)}>
+        <option value="">All sectors</option>
+        {SECTORS.map((sector) => <option key={sector} value={sector}>{sector}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="seniority-filter">Seniority level</label>
+      <select id="seniority-filter" value={seniorityFilter} onChange={(event) => setSeniorityFilter(event.target.value)}>
+        <option value="">All levels</option>
+        {SENIORITY_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
+      </select>
+
       <label className="filter-label" htmlFor="contract-filter">Contract type</label>
-      <select id="contract-filter" value={contract} onChange={(event) => setContract(event.target.value)}>
-        <option value="">All contract types</option>
-        {[...new Set(jobs.map((job) => job.contract_type))].map((type) =>
-          <option key={type} value={type}>{type}</option>,
-        )}
+      <select id="contract-filter" value={contractFilter} onChange={(event) => setContractFilter(event.target.value)}>
+        <option value="">All types</option>
+        {CONTRACT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
       </select>
+
+      <label className="filter-label" htmlFor="work-arrangement-filter">Work arrangement</label>
+      <select id="work-arrangement-filter" value={workArrangementFilter} onChange={(event) => setWorkArrangementFilter(event.target.value)}>
+        <option value="">All arrangements</option>
+        {WORK_ARRANGEMENTS.map((arr) => <option key={arr} value={arr}>{arr}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="organisation-type-filter">Organisation type</label>
+      <select id="organisation-type-filter" value={organisationTypeFilter} onChange={(event) => setOrganisationTypeFilter(event.target.value)}>
+        <option value="">All types</option>
+        {ORGANISATION_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="date-posted-filter">Date posted</label>
+      <select id="date-posted-filter" value={datePostedFilter} onChange={(event) => setDatePostedFilter(event.target.value)}>
+        {DATE_POSTED_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="closing-date-filter">Closing date</label>
+      <select id="closing-date-filter" value={closingDateFilter} onChange={(event) => setClosingDateFilter(event.target.value)}>
+        {CLOSING_DATE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="experience-filter">Minimum experience</label>
+      <select id="experience-filter" value={experienceFilter} onChange={(event) => setExperienceFilter(event.target.value)}>
+        {EXPERIENCE_RANGE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="skills-filter">Skills (comma-separated)</label>
+      <input
+        id="skills-filter"
+        type="text"
+        value={skillsFilter}
+        placeholder="e.g. Python, project management"
+        onChange={(event) => setSkillsFilter(event.target.value)}
+      />
+
+      {activeFilters.length > 0 && (
+        <div className="filter-chips" style={{ marginTop: 20 }}>
+          <p className="filter-label" style={{ marginBottom: 8, fontSize: 10 }}>Active filters:</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {activeFilters.map((filter, index) => (
+              <span key={index} style={{
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                color: "#1d4ed8",
+                padding: "4px 8px",
+                borderRadius: 12,
+                fontSize: 10,
+                fontWeight: 600,
+              }}>{filter}</span>
+            ))}
+            <button
+              onClick={() => {
+                setLocationFilter("All locations");
+                setCountryFilter(null);
+                setOrganizationFilter("");
+                setJobFunctionFilter("");
+                setSectorFilter("");
+                setSeniorityFilter("");
+                setContractFilter("");
+                setWorkArrangementFilter("");
+                setOrganisationTypeFilter("");
+                setDatePostedFilter("any");
+                setClosingDateFilter("any");
+                setExperienceFilter("any");
+                setSkillsFilter("");
+              }}
+              style={{
+                background: "#fef2f2",
+                border: "1px solid #fecaca",
+                color: "#b91c1c",
+                padding: "4px 8px",
+                borderRadius: 12,
+                fontSize: 10,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Reset all
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="filter-note">
         <MenuIcon name="shield-check" className="shield-icon" />
         <div><strong>Transparent by design</strong><p>Applications always go directly to the employer.</p></div>
@@ -356,32 +510,97 @@ function JobBrowseNav() {
 function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
-  const [location, setLocation] = useState("All locations");
-  const [organization, setOrganization] = useState("");
-  const [contract, setContract] = useState("");
+
+  // Filter state
+  const [locationFilter, setLocationFilter] = useState("All locations");
+  const [countryFilter, setCountryFilter] = useState(null);
+  const [organizationFilter, setOrganizationFilter] = useState("");
+  const [jobFunctionFilter, setJobFunctionFilter] = useState("");
+  const [sectorFilter, setSectorFilter] = useState("");
+  const [seniorityFilter, setSeniorityFilter] = useState("");
+  const [contractFilter, setContractFilter] = useState("");
+  const [workArrangementFilter, setWorkArrangementFilter] = useState("");
+  const [organisationTypeFilter, setOrganisationTypeFilter] = useState("");
+  const [datePostedFilter, setDatePostedFilter] = useState("any");
+  const [closingDateFilter, setClosingDateFilter] = useState("any");
+  const [experienceFilter, setExperienceFilter] = useState("any");
+  const [skillsFilter, setSkillsFilter] = useState("");
   const [sort, setSort] = useState("newest");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Derived filter lists from jobs
   const organizations = [...new Set(jobs.map((job) => job.organization))].sort();
-  const locations = ["All locations", ...new Set(jobs.map((job) => job.location_type).filter(Boolean))];
+  const jobFunctions = [...new Set(jobs.map((job) => job.job_function_primary).filter(Boolean))].sort();
+  const allSectors = [...new Set(jobs.flatMap((job) => job.sectors || []).filter(Boolean))].sort();
+  const seniorityLevels = [...new Set(jobs.map((job) => job.seniority_level).filter(Boolean))].sort();
+  const contractTypes = [...new Set(jobs.map((job) => job.contract_type).filter(Boolean))].sort();
+  const workArrangements = [...new Set(jobs.map((job) => job.work_arrangement).filter(Boolean))].sort();
+  const organisationTypes = [...new Set(jobs.map((job) => job.organisation_type).filter(Boolean))].sort();
+  const allSkills = [...new Set(jobs.flatMap((job) => job.skills || []).filter(Boolean))].sort();
+  const allCountries = [...new Set(jobs.map((job) => job.country_code).filter(Boolean))].sort();
+
+  const now = Date.now();
   const visibleJobs = useMemo(() => {
     const search = query.trim().toLowerCase();
+    const skillsSet = skillsFilter.trim()
+      ? new Set(skillsFilter.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))
+      : null;
+
+    const experienceMin = experienceFilter !== "any" ? Number(experienceFilter) : null;
+
+    const datePostedCutoff = (() => {
+      const days = datePostedFilter === "24h" ? 1 : datePostedFilter === "3d" ? 3 : datePostedFilter === "7d" ? 7 : datePostedFilter === "30d" ? 30 : null;
+      return days ? now - days * 24 * 60 * 60 * 1000 : null;
+    })();
+
+    const closingDateCutoff = (() => {
+      const days = closingDateFilter === "7d" ? 7 : closingDateFilter === "14d" ? 14 : closingDateFilter === "30d" ? 30 : null;
+      return days ? now + days * 24 * 60 * 60 * 1000 : null;
+    })();
+
     return jobs
       .filter((job) => {
+        if (isExpired(job)) return false;
+
         const matchesMenu = menuMode === "internships"
-          ? job.contract_type === "Internship"
+          ? job.contract_type === "Internship / Traineeship"
           : menuMode === "graduate"
-            ? job.contract_type === "Graduate"
+            ? job.contract_type === "Entry level"
             : true;
+
         const matchesSearch = !search || [job.title, job.organization, job.category, job.summary]
           .some((value) => value.toLowerCase().includes(search));
-        const matchesLocation = location === "All locations" || job.location_type === location;
-        return matchesMenu && matchesSearch && matchesLocation &&
-          (!organization || job.organization === organization) &&
-          (!contract || job.contract_type === contract) && !isExpired(job);
+
+        const matchesSkills = !skillsSet
+          ? true
+          : (job.skills || []).some((skill) => skillsSet.has(skill.toLowerCase()));
+
+        const matchesLocation = locationFilter === "All locations"
+          || job.location_type === locationFilter
+          || job.city === locationFilter
+          || job.location === locationFilter;
+
+        const matchesCountry = countryFilter === null
+          || job.country_code === countryFilter;
+
+        return matchesMenu && matchesSearch && matchesSkills && matchesLocation && matchesCountry &&
+          (!organizationFilter || job.organization === organizationFilter) &&
+          (!jobFunctionFilter || job.job_function_primary === jobFunctionFilter) &&
+          (!sectorFilter || (job.sectors || []).includes(sectorFilter)) &&
+          (!seniorityFilter || job.seniority_level === seniorityFilter) &&
+          (!contractFilter || job.contract_type === contractFilter) &&
+          (!workArrangementFilter || job.work_arrangement === workArrangementFilter) &&
+          (!organisationTypeFilter || job.organisation_type === organisationTypeFilter) &&
+          (!datePostedCutoff || new Date(job.posted_at).getTime() >= datePostedCutoff) &&
+          (!closingDateCutoff || job.deadline_at && new Date(job.deadline_at).getTime() <= closingDateCutoff) &&
+          (experienceMin === null || (job.experience_min_years !== null && job.experience_min_years >= experienceMin));
       })
       .sort((a, b) => sort === "closing"
         ? new Date(a.deadline_at || "9999-12-31") - new Date(b.deadline_at || "9999-12-31")
         : new Date(b.posted_at) - new Date(a.posted_at));
-  }, [jobs, query, location, organization, contract, sort, menuMode]);
+  }, [jobs, query, locationFilter, countryFilter, organizationFilter, jobFunctionFilter,
+    sectorFilter, seniorityFilter, contractFilter, workArrangementFilter, organisationTypeFilter,
+    datePostedFilter, closingDateFilter, experienceFilter, skillsFilter, sort, menuMode]);
 
   return (
     <>
@@ -395,26 +614,53 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
 
       <main className="page-shell">
         <JobBrowseNav />
-        <div className="location-strip" aria-label="Filter by location">
-          {locations.map((item) => (
-            <button
-              className={`location-pill ${location === item ? "location-pill-active" : ""}`}
-              key={item}
-              type="button"
-              onClick={() => setLocation(item)}
-              aria-pressed={location === item}
-            >{item}</button>
-          ))}
+        <div className="location-strip" aria-label="Filter by country">
+          {COUNTRY_OPTIONS.map((c) => {
+            if (!c.code) return null;
+            return (
+              <button
+                className={`location-pill ${countryFilter === c.code ? "location-pill-active" : ""}`}
+                key={c.code}
+                type="button"
+                onClick={() => setCountryFilter(c.code)}
+                aria-pressed={countryFilter === c.code}
+              >{c.label}</button>
+            );
+          })}
         </div>
-        <div className="board-layout">
-          <FilterPanel
-            organization={organization}
-            setOrganization={setOrganization}
-            contract={contract}
-            setContract={setContract}
-            organizations={organizations}
-            jobs={jobs}
-          />
+        <div className={`board-layout ${filtersOpen ? "board-layout-filter-open" : "board-layout-filter-hidden"}`}>
+          {filtersOpen && (
+            <FilterPanel
+              onClose={() => setFiltersOpen(false)}
+              locationFilter={locationFilter}
+              setLocationFilter={setLocationFilter}
+              countryFilter={countryFilter}
+              setCountryFilter={setCountryFilter}
+              organizationFilter={organizationFilter}
+              setOrganizationFilter={setOrganizationFilter}
+              jobFunctionFilter={jobFunctionFilter}
+              setJobFunctionFilter={setJobFunctionFilter}
+              sectorFilter={sectorFilter}
+              setSectorFilter={setSectorFilter}
+              seniorityFilter={seniorityFilter}
+              setSeniorityFilter={setSeniorityFilter}
+              contractFilter={contractFilter}
+              setContractFilter={setContractFilter}
+              workArrangementFilter={workArrangementFilter}
+              setWorkArrangementFilter={setWorkArrangementFilter}
+              organisationTypeFilter={organisationTypeFilter}
+              setOrganisationTypeFilter={setOrganisationTypeFilter}
+              datePostedFilter={datePostedFilter}
+              setDatePostedFilter={setDatePostedFilter}
+              closingDateFilter={closingDateFilter}
+              setClosingDateFilter={setClosingDateFilter}
+              experienceFilter={experienceFilter}
+              setExperienceFilter={setExperienceFilter}
+              skillsFilter={skillsFilter}
+              setSkillsFilter={setSkillsFilter}
+              organizations={organizations}
+            />
+          )}
           <section className="results" aria-labelledby="results-title">
             <div className="results-heading">
               <div>
@@ -426,12 +672,24 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
                   {loading ? "Loading opportunities..." : `${visibleJobs.length} open ${visibleJobs.length === 1 ? "position" : "positions"}`}
                 </p>
               </div>
-              <label className="sort-control">Sort by
-                <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort jobs">
-                  <option value="newest">Newest</option>
-                  <option value="closing">Closing soon</option>
-                </select>
-              </label>
+              <div className="results-actions">
+                <button
+                  className="filter-toggle"
+                  type="button"
+                  aria-expanded={filtersOpen}
+                  aria-controls="job-filters"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  <MenuIcon name="filter" />
+                  Filters
+                </button>
+                <label className="sort-control">Sort by
+                  <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort jobs">
+                    <option value="newest">Newest</option>
+                    <option value="closing">Closing soon</option>
+                  </select>
+                </label>
+              </div>
             </div>
             <div className="job-list">
               {loading
@@ -502,7 +760,12 @@ function JobDetailPage() {
             </div>
             <h1>{job.title}</h1>
             <div className="detail-meta">
-              <span><MenuIcon name="map-pin" /> {job.location}</span><span><MenuIcon name="briefcase" /> {job.contract_type}</span><span><MenuIcon name="calendar" /> Posted {formatDate(job.posted_at)}</span>
+              <span><MenuIcon name="map-pin" /> {job.location}</span>
+              <span><MenuIcon name="briefcase" /> {job.contract_type}</span>
+              <span><MenuIcon name="calendar" /> Posted {formatDate(job.posted_at)}</span>
+              <span><MenuIcon name="shield-check" /> {job.job_function_primary || "Not specified"}</span>
+              <span><MenuIcon name="filter" /> {job.seniority_level || "Not specified"}</span>
+              <span><MenuIcon name="map-pin" /> {job.work_arrangement || "Not specified"}</span>
             </div>
             <div className="detail-apply-mobile"><ApplyLink job={job} /></div>
             <section className="detail-section">
@@ -534,10 +797,33 @@ function JobDetailPage() {
               <dl>
                 <div><dt>Location</dt><dd>{job.location}</dd></div>
                 <div><dt>Contract</dt><dd>{job.contract_type}</dd></div>
-                <div><dt>Category</dt><dd>{job.category}</dd></div>
+                <div><dt>Job function</dt><dd>{job.job_function_primary || "Not specified"}</dd></div>
+                <div><dt>Sector</dt><dd>{(job.sectors && job.sectors.length) ? job.sectors.join(", ") : "Not specified"}</dd></div>
+                <div><dt>Seniority</dt><dd>{job.seniority_level || "Not specified"}</dd></div>
+                <div><dt>Work arrangement</dt><dd>{job.work_arrangement || "Not specified"}</dd></div>
+                <div><dt>Organisation type</dt><dd>{job.organisation_type || "Not specified"}</dd></div>
+                <div><dt>Experience</dt><dd>{job.experience_min_years !== null && job.experience_min_years !== undefined ? `${job.experience_min_years}+ years` : "Not specified"}</dd></div>
                 <div><dt>Posted</dt><dd>{formatDate(job.posted_at)}</dd></div>
                 <div><dt>Deadline</dt><dd className={expired ? "deadline-expired" : "deadline"}>{formatDate(job.deadline_at)}</dd></div>
               </dl>
+              {(job.skills && job.skills.length) && (
+                <div style={{ marginTop: 12 }}>
+                  <p className="eyebrow-small" style={{ marginBottom: 6 }}>Skills</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {job.skills.map((skill, index) => (
+                      <span key={index} style={{
+                        background: "#eff6ff",
+                        border: "1px solid #bfdbfe",
+                        color: "#1d4ed8",
+                        padding: "4px 8px",
+                        borderRadius: 10,
+                        fontSize: 10,
+                        fontWeight: 600,
+                      }}>{skill}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
               <p className={`deadline-status ${expired ? "deadline-expired" : ""}`}>{deadlineLabel(job)}</p>
               <ApplyLink job={job} />
               <p className="external-note">You will continue to the employer's website to apply.</p>
@@ -566,18 +852,23 @@ function SourcesPage() {
   const sources = [
     {
       name: "ReliefWeb",
-      description: "Worldwide humanitarian and emergency-response job opportunities.",
+      description: "Rwanda humanitarian and emergency-response job opportunities.",
       url: "https://reliefweb.int/jobs",
     },
     {
-      name: "Akazi Rwanda",
-      description: "Job opportunities listed by organizations in Rwanda.",
-      url: "https://www.akazirwanda.rw/jobs",
+      name: "We Work Remotely",
+      description: "Remote roles from selected We Work Remotely RSS categories.",
+      url: "https://weworkremotely.com",
     },
     {
-      name: "Imyanya",
-      description: "Rwanda jobs and career opportunities curated by Imyanya.",
-      url: "https://imyanya.rw/jobs-by-career",
+      name: "Jobicy",
+      description: "Remote job opportunities from Jobicy's public feed.",
+      url: "https://jobicy.com/jobs",
+    },
+    {
+      name: "Himalayas",
+      description: "Remote job opportunities from Himalayas' public RSS feed.",
+      url: "https://himalayas.app/jobs",
     },
     {
       name: "Devex",
@@ -927,8 +1218,26 @@ const emptyJobForm = {
   organization: "",
   location: "",
   location_type: "Kigali",
+  country_code: "",
+  city: "",
+  duty_station: "",
   contract_type: "",
+  employment_schedule: "Full-time",
   category: "",
+  job_function_primary: "",
+  job_functions_secondary: [],
+  sectors: [],
+  seniority_level: "",
+  experience_min_years: null,
+  work_arrangement: "Not specified",
+  remote_eligibility: null,
+  organisation_type: "",
+  education_requirements: "",
+  languages: [],
+  skills: [],
+  salary_min: null,
+  salary_max: null,
+  currency: "",
   summary: "",
   description: "",
   image_url: "",
@@ -948,6 +1257,10 @@ function jobToForm(job) {
     deadline_at: job.deadline_at ? job.deadline_at.slice(0, 10) : "",
     responsibilities: Array.isArray(job.responsibilities) ? job.responsibilities.join("\n") : "",
     qualifications: Array.isArray(job.qualifications) ? job.qualifications.join("\n") : "",
+    job_functions_secondary: Array.isArray(job.job_functions_secondary) ? job.job_functions_secondary : [],
+    sectors: Array.isArray(job.sectors) ? job.sectors : [],
+    skills: Array.isArray(job.skills) ? job.skills : [],
+    languages: Array.isArray(job.languages) ? job.languages : [],
   };
 }
 
@@ -1052,7 +1365,14 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
 
   const updateForm = (event) => {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+    if (name === "sectors" || name === "skills") {
+      setForm((current) => ({
+        ...current,
+        [name]: value.split(",").map((s) => s.trim()).filter(Boolean),
+      }));
+    } else {
+      setForm((current) => ({ ...current, [name]: value }));
+    }
   };
 
   const resetForm = () => {
@@ -1122,107 +1442,25 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
   };
 
-  const handleFetchJobsNow = async () => {
-    if (!beginAction("fetch-reliefweb")) return;
+  const handleFetchWeWorkRemotelyNow = async () => {
+    if (!beginAction("fetch-wwr")) return;
     setDashboardError("");
     setFormError("");
     setNotice("");
+
     try {
-      const result = await fetchReliefWebJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`ReliefWeb jobs fetch complete: ${result.imported} imported or updated; ${result.skipped} skipped.`);
+      const result = await fetchWeWorkRemotelyJobsNow();
+      const status = result.results
+        .map((source) => `${source.source}: found ${source.found}, new ${source.new}, failed ${source.failed}`)
+        .join(" | ");
+      setManagedJobs(await getManagedJobs());
+      setNotice(`We Work Remotely import complete. ${status}`);
+      const failures = result.results
+        .filter((source) => source.failed > 0)
+        .map((source) => `${source.source}: ${source.error || `${source.failed} listing(s) failed`}`);
+      if (failures.length) setDashboardError(failures.join(" | "));
     } catch (error) {
       setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchAkaziJobsNow = async () => {
-    if (!beginAction("fetch-akazi")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-    try {
-      const result = await fetchAkaziJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`Akazi Rwanda fetch complete: ${result.imported} imported or updated; ${result.skipped} duplicates or invalid listings skipped.`);
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchImyanyaJobsNow = async () => {
-    if (!beginAction("fetch-imyanya")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-    try {
-      const result = await fetchImyanyaJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`Imyanya RSS fetch complete: ${result.imported} imported or updated; ${result.skipped} duplicates or invalid listings skipped.`);
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchReliefWebRssJobsNow = async () => {
-    if (!beginAction("fetch-reliefweb-rss")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-    try {
-      const result = await fetchReliefWebRssJobsNow();
-      const refreshedJobs = await getManagedJobs();
-      setManagedJobs(refreshedJobs);
-      setNotice(`ReliefWeb RSS engine complete: ${result.fetched} fetched; ${result.imported} imported or updated; ${result.skipped} skipped.`);
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchAllSourcesNow = async () => {
-    if (!beginAction("fetch-all")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-
-    const sources = [
-      { name: "ReliefWeb API", fetch: fetchReliefWebJobsNow },
-      { name: "ReliefWeb RSS", fetch: fetchReliefWebRssJobsNow },
-      { name: "Akazi Rwanda", fetch: fetchAkaziJobsNow },
-      { name: "Imyanya RSS", fetch: fetchImyanyaJobsNow },
-    ];
-    const completed = [];
-    const failures = [];
-
-    try {
-      for (const source of sources) {
-        try {
-          const result = await source.fetch();
-          completed.push(`${source.name}: ${result.imported} imported or updated, ${result.skipped} skipped`);
-        } catch (error) {
-          failures.push(`${source.name}: ${error.message}`);
-        }
-      }
-
-      try {
-        setManagedJobs(await getManagedJobs());
-      } catch (error) {
-        failures.push(`Refresh listings: ${error.message}`);
-      }
-
-      if (completed.length) setNotice(`Fetch-all complete. ${completed.join(" | ")}`);
-      if (failures.length) setDashboardError(`Some fetch actions failed. ${failures.join(" | ")}`);
     } finally {
       endAction();
     }
@@ -1308,25 +1546,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         </div>
         {isAdmin && (
           <div className="dashboard-ingest-actions">
-            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchAllSourcesNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-all" ? "loader" : "refresh"} className={activeAction === "fetch-all" ? "is-spinning" : ""} />
-              {activeAction === "fetch-all" ? "Fetching all job sources..." : "Fetch all job sources"}
-            </button>
-            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-reliefweb" ? "loader" : "download"} className={activeAction === "fetch-reliefweb" ? "is-spinning" : ""} />
-              {activeAction === "fetch-reliefweb" ? "Fetching ReliefWeb jobs..." : "Fetch ReliefWeb jobs"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchReliefWebRssJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-reliefweb-rss" ? "loader" : "refresh"} className={activeAction === "fetch-reliefweb-rss" ? "is-spinning" : ""} />
-              {activeAction === "fetch-reliefweb-rss" ? "Fetching ReliefWeb RSS..." : "Fetch ReliefWeb RSS (New Engine)"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchAkaziJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-akazi" ? "loader" : "download"} className={activeAction === "fetch-akazi" ? "is-spinning" : ""} />
-              {activeAction === "fetch-akazi" ? "Fetching Akazi jobs..." : "Fetch Akazi Rwanda jobs"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchImyanyaJobsNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-imyanya" ? "loader" : "download"} className={activeAction === "fetch-imyanya" ? "is-spinning" : ""} />
-              {activeAction === "fetch-imyanya" ? "Fetching Imyanya RSS..." : "Fetch Imyanya RSS jobs"}
+            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchWeWorkRemotelyNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "fetch-wwr" ? "loader" : "refresh"} className={activeAction === "fetch-wwr" ? "is-spinning" : ""} />
+              {activeAction === "fetch-wwr" ? "Importing We Work Remotely jobs..." : "Import We Work Remotely jobs"}
             </button>
             <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={isBusy}>
               <MenuIcon name={activeAction === "publish" ? "loader" : "send"} className={activeAction === "publish" ? "is-spinning" : ""} />
@@ -1362,6 +1584,22 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           <label className="dashboard-form-wide">Image URL<input name="image_url" type="url" value={form.image_url || ""} onChange={updateForm} placeholder="https://..." /></label>
           <label>Responsibilities<textarea name="responsibilities" value={form.responsibilities} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
           <label>Qualifications<textarea name="qualifications" value={form.qualifications} onChange={updateForm} rows="4" placeholder="One item per line" /></label>
+
+          <label className="dashboard-form-wide" style={{ marginTop: 20 }}>
+            <strong className="form-section-label">Classification</strong>
+          </label>
+          <label>Job function (primary)<select name="job_function_primary" value={form.job_function_primary || ""} onChange={updateForm}><option value="">Not specified</option>{JOB_FUNCTIONS.map((fn) => <option key={fn} value={fn}>{fn}</option>)}</select></label>
+          <label>Sectors (comma-separated)<input name="sectors" type="text" value={(form.sectors || []).join(", ")} onChange={updateForm} placeholder="e.g. Health & Nutrition, Education" /></label>
+          <label>Seniority level<select name="seniority_level" value={form.seniority_level || ""} onChange={updateForm}><option value="">Not specified</option>{SENIORITY_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
+          <label>Work arrangement<select name="work_arrangement" value={form.work_arrangement || ""} onChange={updateForm}><option value="">Not specified</option>{WORK_ARRANGEMENTS.map((arr) => <option key={arr} value={arr}>{arr}</option>)}</select></label>
+          <label>Organisation type<select name="organisation_type" value={form.organisation_type || ""} onChange={updateForm}><option value="">Not specified</option>{ORGANISATION_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}</select></label>
+          <label>Country code<input name="country_code" value={form.country_code || ""} onChange={updateForm} maxLength="10" placeholder="e.g. RW" /></label>
+          <label>City<input name="city" value={form.city || ""} onChange={updateForm} maxLength="180" /></label>
+          <label>Minimum experience (years)<input name="experience_min_years" type="number" value={form.experience_min_years ?? ""} onChange={updateForm} min="0" max="50" /></label>
+          <label>Skills (comma-separated)<input name="skills" type="text" value={(form.skills || []).join(", ")} onChange={updateForm} placeholder="e.g. Python, project management" /></label>
+          <label>Salary min<input name="salary_min" type="number" value={form.salary_min ?? ""} onChange={updateForm} min="0" step="0.01" /></label>
+          <label>Salary max<input name="salary_max" type="number" value={form.salary_max ?? ""} onChange={updateForm} min="0" step="0.01" /></label>
+          <label>Currency<input name="currency" value={form.currency || ""} onChange={updateForm} maxLength="10" placeholder="e.g. USD" /></label>
           {isAdmin && (
             <label>Status
               <select name="status" value={form.status} onChange={updateForm}>
