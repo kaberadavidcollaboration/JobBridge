@@ -1,0 +1,16 @@
+name: Push bundle
+on:
+  push:
+    branches: [bundle-upload]
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git fetch jobbridge-update-clean.bundle feature/unified-job-engine:feature/unified-job-engine
+          git push origin feature/unified-job-engine
