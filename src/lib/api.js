@@ -86,10 +86,6 @@ export async function getManagedJobs() {
   return payload.jobs;
 }
 
-export async function fetchWeWorkRemotelyJobsNow() {
-  return request("/jobs/ingest", { method: "POST" });
-}
-
 export async function fetchRwandaSourcesNow() {
   return request("/jobs/ingest/rwanda-sources", { method: "POST" });
 }

@@ -5,7 +5,7 @@ import { authenticate, requireRole } from "../middleware/auth.js";
 import { slugifyJob, validateJobPayload } from "../lib/job-validation.js";
 import { parseJobsCsv } from "../lib/csv-job-import.js";
 import { runJobSources } from "../ingestion/run.js";
-import { sources, weWorkRemotelySources } from "../ingestion/sources.js";
+import { sources } from "../ingestion/sources.js";
 import { findMatchingJob } from "../lib/job-deduplication.js";
 import {
   approveJob,
@@ -208,6 +208,7 @@ router.get("/", async (req, res) => {
   const clauses = [
     "status = 'active'",
     "(deadline_at IS NULL OR deadline_at >= NOW())",
+    "COALESCE(source_name, '') NOT ILIKE 'We Work Remotely%'",
   ];
 
   const values = [];
@@ -473,13 +474,15 @@ router.post(
   authenticate,
   requireRole("admin"),
   async (_req, res) => {
-    const result = await runJobSources({
-      sourceList: weWorkRemotelySources,
-    });
+    const result = await runJobSources({ sourceList: sources });
+    const unavailable = sources
+      .filter((source) => !source.enabled)
+      .map(({ name, reason }) => ({ source: name, reason }));
 
     return res.json({
-      message: "We Work Remotely import complete.",
+      message: "Rwanda/NGO job source import complete.",
       ...result,
+      unavailable,
     });
   },
 );
@@ -672,7 +675,9 @@ router.get("/:slug", async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${responseColumns.join(", ")}
      FROM public.jobs
-     WHERE slug = $1 AND status = 'active'`,
+     WHERE slug = $1
+       AND status = 'active'
+       AND COALESCE(source_name, '') NOT ILIKE 'We Work Remotely%'`,
     [req.params.slug],
   );
 

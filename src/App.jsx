@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, fetchRwandaSourcesNow, fetchWeWorkRemotelyJobsNow, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
+import { createJob, deleteJob, fetchRwandaSourcesNow, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
@@ -1277,30 +1277,6 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
   };
 
-  const handleFetchWeWorkRemotelyNow = async () => {
-    if (!beginAction("fetch-wwr")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-
-    try {
-      const result = await fetchWeWorkRemotelyJobsNow();
-      const status = result.results
-        .map((source) => `${source.source}: found ${source.found}, new ${source.new}, failed ${source.failed}`)
-        .join(" | ");
-      setManagedJobs(await getManagedJobs());
-      setNotice(`We Work Remotely import complete. ${status}`);
-      const failures = result.results
-        .filter((source) => source.failed > 0)
-        .map((source) => `${source.source}: ${source.error || `${source.failed} listing(s) failed`}`);
-      if (failures.length) setDashboardError(failures.join(" | "));
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
   const handleFetchRwandaSourcesNow = async () => {
     if (!beginAction("rwanda-sources")) return;
     setDashboardError("");
@@ -1313,7 +1289,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         .map((source) => `${source.source}: found ${source.found}, new ${source.new}, failed ${source.failed}`)
         .join(" | ");
       setManagedJobs(await getManagedJobs());
-      setNotice(`Rwanda source import complete. ${status}`);
+      setNotice(`ReliefWeb Rwanda/NGO source import complete. ${status}`);
       const failures = result.results
         .filter((source) => source.failed > 0)
         .map((source) => `${source.source}: ${source.error || `${source.failed} listing(s) failed`}`);
@@ -1443,13 +1419,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               onChange={handleImportCsv}
               disabled={isBusy}
             />
-            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchWeWorkRemotelyNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-wwr" ? "loader" : "refresh"} className={activeAction === "fetch-wwr" ? "is-spinning" : ""} />
-              {activeAction === "fetch-wwr" ? "Importing We Work Remotely jobs..." : "Import We Work Remotely jobs"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchRwandaSourcesNow} disabled={isBusy}>
+            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchRwandaSourcesNow} disabled={isBusy}>
               <MenuIcon name={activeAction === "rwanda-sources" ? "loader" : "refresh"} className={activeAction === "rwanda-sources" ? "is-spinning" : ""} />
-              {activeAction === "rwanda-sources" ? "Importing Rwanda jobs..." : "Import Rwanda jobs"}
+              {activeAction === "rwanda-sources" ? "Importing ReliefWeb NGO jobs..." : "Import ReliefWeb NGO jobs"}
             </button>
             <button className="button button-secondary dashboard-button" type="button" onClick={() => csvInputRef.current?.click()} disabled={isBusy}>
               <MenuIcon name={activeAction === "import-csv" ? "loader" : "download"} className={activeAction === "import-csv" ? "is-spinning" : ""} />

@@ -3,10 +3,7 @@ import test from "node:test";
 
 import { reliefWebRssAdapter } from "../src/ingestion/adapters/reliefweb-rss.js";
 import { rssAdapter } from "../src/ingestion/adapters/rss.js";
-import {
-  sources,
-  weWorkRemotelySources,
-} from "../src/ingestion/sources.js";
+import { sources } from "../src/ingestion/sources.js";
 
 const rss = "<rss><channel><item /></channel></rss>";
 
@@ -96,12 +93,9 @@ test("the source registry enables ReliefWeb RSS and leaves unconfigured provider
   }
 });
 
-test("the legacy dashboard WWR source group remains available", () => {
-  assert.equal(weWorkRemotelySources.length, 11);
-
-  assert.ok(weWorkRemotelySources.every((source) =>
-    source.name.startsWith("We Work Remotely -") &&
-    source.adapter === rssAdapter &&
-    source.enabled === true,
-  ));
+test("the source registry excludes the non-Rwanda We Work Remotely feed", () => {
+  assert.equal(
+    sources.some((source) => /we work remotely/i.test(source.name)),
+    false,
+  );
 });

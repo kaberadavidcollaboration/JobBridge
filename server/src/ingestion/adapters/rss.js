@@ -47,7 +47,7 @@ function getLocation(item, description, source) {
   );
   if (knownLocation) return knownLocation;
 
-  if (/we work remotely|jobicy|himalayas/i.test(source.name)) return "Remote";
+  if (/jobicy|himalayas/i.test(source.name)) return "Remote";
   return "Not specified";
 }
 
@@ -62,10 +62,6 @@ function getCompany(item, source, title, description) {
   );
   if (companyMatch) return companyMatch[1].trim();
 
-  if (/we work remotely/i.test(source.name)) {
-    const prefix = title.match(/^([^:]{2,100}):\s+\S/);
-    if (prefix) return prefix[1].trim();
-  }
   return source.name;
 }
 

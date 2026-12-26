@@ -55,7 +55,7 @@ Provider setup guides: [Google](https://supabase.com/docs/guides/auth/social-sig
 - `GET /api/jobs` — active, unexpired jobs; supports `q`, `location`, `contract_type`, `limit`, and `offset`
 - `GET /api/jobs/:slug` — active job details
 - `GET /api/jobs/manage` — authenticated employer/admin listings (employers see only their own; administrators see all; maximum 100)
-- `POST /api/jobs/ingest` — administrator-only import of the 11 We Work Remotely RSS categories; source failures are isolated and listings are created as drafts
+- `POST /api/jobs/ingest` — administrator-only import using the configured Rwanda/NGO source registry; source failures are isolated
 - `POST /api/jobs/ingest/rwanda-sources` — administrator-only import using the configured Rwanda-focused source registry; returns results and unavailable-source reasons
 - `POST /api/jobs/import-csv` — administrator-only CSV import; matching non-closed jobs with blank descriptions are updated and returned to draft review
 - `POST /api/jobs/publish-all` — administrator-only; publishes only approved, verified, unchanged Rwanda-eligible drafts that meet URL and deadline requirements
@@ -67,11 +67,11 @@ Protected routes require `Authorization: Bearer <supabase-access-token>`. Only a
 
 ## Job source ingestion
 
-The source registry uses ReliefWeb's public jobs RSS feed and filters entries to Rwanda-based or explicitly Rwanda-eligible jobs. It does not require `RELIEFWEB_APPNAME`. Devex, Impactpool, and Unstop remain disabled until an authorized API or feed endpoint is configured; the application does not scrape their pages or bypass access controls. The 11 We Work Remotely RSS feeds remain available through their separate legacy dashboard action. Feed URLs and enabled flags are maintained in `src/ingestion/sources.js`.
+The source registry uses ReliefWeb's public jobs RSS feed and filters entries to Rwanda-based or explicitly Rwanda-eligible jobs. It does not require `RELIEFWEB_APPNAME`. Devex, Impactpool, and Unstop remain disabled until an authorized API or feed endpoint is configured; the application does not scrape their pages or bypass access controls. We Work Remotely is no longer imported. Any older We Work Remotely rows are hidden from public job lists and details but are retained in the database; no other listings are removed. Feed URLs and enabled flags are maintained in `src/ingestion/sources.js`.
 
 Each adapter returns a title, company, location, and original listing URL. The engine strips HTML, rejects missing titles or invalid URLs, retries each source request three times with exponential backoff, enforces a request timeout, and pauses between sources. A failed source is logged and reported without stopping the others. Duplicate source URLs are ignored. Rwanda-source listings with explicit Rwanda eligibility, a direct HTTPS application URL, and an unexpired deadline are automatically published. Other imported listings stay as drafts; employer submissions always require review. A source's listing page is not treated as an application URL. Before deploying nullable application URLs for drafts, apply migration 010 with `npm run api:migrate:source-optional-apply-url` from the repository root.
 
-The admin dashboard's **Import Rwanda jobs** action runs the configured four-source registry and reports disabled providers and per-source failures. Run enabled sources from the CLI with `npm run api:ingest` from the repository root. Set `REQUEST_TIMEOUT_MS` and `SOURCE_DELAY_MS` in `server/.env` to adjust the defaults.
+The admin dashboard's **Import ReliefWeb NGO jobs** action runs the configured source registry and reports disabled providers and per-source failures. Run enabled sources from the CLI with `npm run api:ingest` from the repository root. Set `REQUEST_TIMEOUT_MS` and `SOURCE_DELAY_MS` in `server/.env` to adjust the defaults.
 
 The admin can publish approved, verified, unchanged Rwanda-eligible drafts from the dashboard after confirmation. The server updates eligible rows in the database; drafts with unconfirmed eligibility, changed approval-sensitive content, invalid HTTPS application links, or expired deadlines remain drafts. The public jobs page defaults to all locations and offers location filters from loaded listings. Respect each provider's feed terms and attribution requirements. The job-deduplication migration also protects manual admin/employer submissions.
 
