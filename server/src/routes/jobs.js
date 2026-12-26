@@ -9,6 +9,7 @@ import { sources, weWorkRemotelySources } from "../ingestion/sources.js";
 import { findMatchingJob } from "../lib/job-deduplication.js";
 import {
   approveJob,
+  backfillMissingDescription,
   publishAllDraftJobs,
 } from "../lib/job-publishing.js";
 
@@ -545,7 +546,16 @@ router.post(
       };
 
       try {
-        if (await findMatchingJob(pool, valuesByColumn)) {
+        const matchingJob = await findMatchingJob(pool, valuesByColumn);
+        if (matchingJob) {
+          const updatedJob = await backfillMissingDescription(
+            matchingJob.id,
+            valuesByColumn.description,
+          );
+          if (updatedJob) {
+            results.push({ row, imported: false, updated: true, job: updatedJob });
+            continue;
+          }
           results.push({ row, imported: false, error: "A matching job listing already exists." });
           continue;
         }
@@ -569,12 +579,15 @@ router.post(
     }
 
     const imported = results.filter((result) => result.imported).length;
+    const updated = results.filter((result) => result.updated).length;
     return res.status(200).json({
       imported,
-      failed: results.length - imported,
-      results: results.map(({ row, imported: wasImported, error }) => ({
+      updated,
+      failed: results.length - imported - updated,
+      results: results.map(({ row, imported: wasImported, updated: wasUpdated, error }) => ({
         row,
         imported: wasImported,
+        updated: Boolean(wasUpdated),
         ...(error ? { error } : {}),
       })),
     });

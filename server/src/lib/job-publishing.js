@@ -61,6 +61,37 @@ export async function approveJob(
   return rows[0];
 }
 
+export async function backfillMissingDescription(
+  jobId,
+  description,
+  dbPool = pool,
+) {
+  const cleanedDescription =
+    typeof description === "string" ? description.trim() : "";
+  if (!cleanedDescription) return null;
+
+  const { rows } = await dbPool.query(
+    `UPDATE public.jobs
+     SET description = $1,
+         status = 'draft',
+         review_status = 'pending',
+         eligibility_status = 'unconfirmed',
+         eligibility_evidence = '{}'::jsonb,
+         approved_at = NULL,
+         approved_by = NULL,
+         approval_content_hash = NULL,
+         rejection_reason = NULL,
+         updated_at = NOW()
+     WHERE id = $2
+       AND status <> 'closed'
+       AND (description IS NULL OR BTRIM(description) = '')
+     RETURNING id, slug, description, status, review_status`,
+    [cleanedDescription, jobId],
+  );
+
+  return rows[0] || null;
+}
+
 export async function publishAllDraftJobs(dbPool = pool) {
   const { rows } = await dbPool.query(
     `UPDATE public.jobs

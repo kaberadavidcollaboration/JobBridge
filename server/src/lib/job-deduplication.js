@@ -2,7 +2,7 @@ import { pool } from "./db.js";
 
 export async function findMatchingJob(databasePool = pool, job, { excludeSlug = null } = {}) {
   const { rows } = await databasePool.query(
-    `SELECT id, slug, source_name, external_id
+    `SELECT id, slug, source_name, external_id, description
      FROM public.jobs
      WHERE ($6::text IS NULL OR slug <> $6)
        AND (

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   approveJob,
+  backfillMissingDescription,
   publishAllDraftJobs,
 } from "../src/lib/job-publishing.js";
 
@@ -103,6 +104,57 @@ test("does not approve a job that fails database approval conditions", async () 
     ),
     /does not meet the approval requirements/i,
   );
+});
+
+test("backfills a missing job description and resets its publication approval", async () => {
+  let capturedSql;
+  let capturedValues;
+
+  const updatedJob = await backfillMissingDescription(
+    "job-1",
+    "  Full job details  ",
+    {
+      query: async (sql, values) => {
+        capturedSql = sql;
+        capturedValues = values;
+        return {
+          rows: [{
+            id: "job-1",
+            slug: "developer",
+            description: "Full job details",
+            status: "draft",
+            review_status: "pending",
+          }],
+        };
+      },
+    },
+  );
+
+  assert.equal(updatedJob.description, "Full job details");
+  assert.equal(updatedJob.status, "draft");
+  assert.equal(updatedJob.review_status, "pending");
+  assert.deepEqual(capturedValues, ["Full job details", "job-1"]);
+  assert.match(capturedSql, /description IS NULL OR BTRIM\(description\) = ''/);
+  assert.match(capturedSql, /status <> 'closed'/);
+  assert.match(capturedSql, /approval_content_hash = NULL/);
+});
+
+test("does not write a blank description to the database", async () => {
+  let databaseCalled = false;
+
+  const updatedJob = await backfillMissingDescription(
+    "job-1",
+    "  ",
+    {
+      query: async () => {
+        databaseCalled = true;
+        return { rows: [] };
+      },
+    },
+  );
+
+  assert.equal(updatedJob, null);
+  assert.equal(databaseCalled, false);
 });
 
 test("publishes only approved, verified, unchanged Rwanda-eligible drafts", async () => {

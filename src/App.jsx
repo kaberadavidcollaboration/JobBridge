@@ -1747,9 +1747,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     try {
       const result = await importJobsFromCsv(await file.text());
       setManagedJobs(await getManagedJobs());
-      setNotice(`CSV import complete: ${result.imported} imported, ${result.failed} failed.`);
+      setNotice(`CSV import complete: ${result.imported} imported, ${result.updated} existing listings updated for review, ${result.failed} failed.`);
       const failures = result.results
-        .filter((row) => !row.imported)
+        .filter((row) => !row.imported && !row.updated)
         .map((row) => `Row ${row.row}: ${row.error}`);
       if (failures.length) setDashboardError(failures.join(" | "));
     } catch (error) {
