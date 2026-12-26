@@ -1429,7 +1429,7 @@ function SavedPage({ jobs, loading, jobsError }) {
         <div className="empty-state">
           <MenuIcon name="bookmark" className="empty-icon" />
           <h3>No saved jobs yet</h3>
-          <p>Use the star on an opportunity to keep it here for later.</p>
+          <p>Use the bookmark on an opportunity to keep it here for later.</p>
           <Link className="button button-primary" to="/">Browse jobs</Link>
         </div>
       )}
