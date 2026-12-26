@@ -1,5 +1,6 @@
 import AnimatedStat from "./AnimatedStat.jsx";
 import MenuIcon from "./MenuIcon.jsx";
+import RwandaHeroScene from "./RwandaHeroScene.jsx";
 import SearchBar from "./SearchBar.jsx";
 
 export default function Hero({
@@ -12,12 +13,13 @@ export default function Hero({
   stats,
 }) {
   return (
-    <section className="hero">
+    <section className="hero" aria-labelledby="hero-title">
+      <RwandaHeroScene />
       <div className="hero-inner">
         <div className="hero-copy-block">
-          <p className="eyebrow"><MenuIcon name="sparkles" className="eyebrow-star" /> OPPORTUNITIES ACROSS AFRICA AND BEYOND</p>
-          <h1>Find work that<br /><span>moves you forward.</span></h1>
-          <p className="hero-copy">Discover roles from organizations around the world, then apply directly through the official hiring process.</p>
+          <p className="eyebrow"><MenuIcon name="sparkles" className="eyebrow-star" /> RWANDA’S NEXT OPPORTUNITY STARTS HERE</p>
+          <h1 id="hero-title">Bridge the gap to<br /><span>your next job in Rwanda.</span></h1>
+          <p className="hero-copy">Discover meaningful work across Rwanda and beyond. Find your next opportunity and apply directly through the official hiring process.</p>
         </div>
         <SearchBar
           searchValue={searchValue}

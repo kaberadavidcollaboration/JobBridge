@@ -10,6 +10,8 @@ export default defineConfig({
           const modulePath = id.replace(/\\/g, "/");
           if (!modulePath.includes("/node_modules/")) return undefined;
           if (modulePath.includes("/@supabase/")) return "supabase-vendor";
+          if (modulePath.includes("/@react-three/fiber/")) return "fiber-vendor";
+          if (modulePath.includes("/three/")) return "three-vendor";
           if (modulePath.includes("/react-router")) return "router-vendor";
           if (modulePath.includes("/react/") || modulePath.includes("/react-dom/") || modulePath.includes("/scheduler/")) {
             return "react-vendor";

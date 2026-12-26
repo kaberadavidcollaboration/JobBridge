@@ -467,3 +467,226 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.hero {
+  min-height: min(860px, calc(100svh - 76px));
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 79% 43%, rgba(0, 132, 255, .18), transparent 38%),
+    linear-gradient(125deg, #061440 8%, #0a2454 58%, #07183d 100%);
+}
+.hero-inner {
+  width: min(1160px, calc(100% - 56px));
+  gap: 20px;
+  padding: 55px 0 38px;
+  pointer-events: none;
+}
+.hero-inner > * { pointer-events: auto; }
+.hero-copy-block { width: min(760px, 100%); max-width: 760px; }
+.hero-quick-filters { width: fit-content; max-width: 100%; }
+.hero h1 { max-width: 650px; font-size: clamp(42px, 5.25vw, 68px); }
+.hero-copy { max-width: 560px; }
+.hero-search { width: min(820px, 100%); }
+.hero-stats { width: min(820px, 100%); }
+.rwanda-hero-scene {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(58%, 790px);
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 100%);
+}
+.rwanda-hero-art {
+  position: absolute;
+  inset: -2% -2% 0 -3%;
+  transform: scale(var(--hero-scene-zoom, 1));
+  transform-origin: 69% 50%;
+  transition: transform .22s ease-out;
+}
+.rwanda-hero-map { width: 100%; height: 100%; overflow: visible; }
+.has-webgl-scene .rwanda-hero-map { opacity: .06; }
+.rwanda-map-province {
+  fill: #0a66ff;
+  fill-opacity: .19;
+  stroke: #56aaff;
+  stroke-width: 1.35;
+  stroke-opacity: .72;
+  vector-effect: non-scaling-stroke;
+  transition: fill-opacity .18s ease, filter .18s ease, transform .18s ease;
+}
+.rwanda-map-province:nth-child(2) { fill: #0d438e; }
+.rwanda-map-province:nth-child(3) { fill: #1468c9; }
+.rwanda-map-province:nth-child(4) { fill: #0c55bd; }
+.rwanda-map-province:nth-child(5) { fill: #1384ed; }
+.rwanda-map-province.is-active {
+  fill-opacity: .6;
+  filter: drop-shadow(0 0 8px rgba(48, 157, 255, .8));
+  transform: translateY(-3px);
+}
+.rwanda-map-outline {
+  fill: none;
+  stroke: #87ccff;
+  stroke-width: 1.2;
+  stroke-opacity: .8;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.rwanda-kigali-marker { fill: #ffa800; filter: url(#rwanda-star-glow); }
+.rwanda-kigali-marker path { stroke: #ffe3a3; stroke-width: 1; }
+.rwanda-kigali-marker text {
+  fill: #f7fbff;
+  font: 700 10px Inter, "Segoe UI", sans-serif;
+  letter-spacing: 1.4px;
+  filter: drop-shadow(0 2px 6px #061440);
+}
+.rwanda-kigali-pulse {
+  fill: none;
+  stroke: #ffa800;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kigali-pulse 2s ease-out infinite;
+}
+.rwanda-skyline-ground { fill: #071632; fill-opacity: .76; }
+.rwanda-skyline-bridge { fill: none; stroke: #0a66ff; stroke-width: 1.5; stroke-opacity: .65; }
+.rwanda-building { fill: url(#rwanda-skyline-fill); stroke: #398ff0; stroke-width: 1.2; stroke-opacity: .75; }
+.rwanda-building-windows { fill: #ffa800; fill-opacity: .78; }
+.rwanda-convention-center { fill: #12396f; stroke: #6bc6ff; stroke-width: 1.5; }
+.rwanda-skyline-base { fill: #0a66ff; fill-opacity: .6; }
+.rwanda-webgl-layer {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.rwanda-webgl-layer canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.rwanda-webgl-layer canvas:active { cursor: grabbing; }
+.rwanda-scene-caption {
+  position: absolute;
+  z-index: 3;
+  top: 27px;
+  right: 35px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(146, 193, 255, .25);
+  border-radius: 999px;
+  background: rgba(6, 20, 64, .62);
+  color: #ddecff;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+  backdrop-filter: blur(12px);
+}
+.rwanda-caption-star { color: #ffa800; font-size: 14px; }
+.rwanda-scene-controls {
+  position: absolute;
+  z-index: 3;
+  top: 72px;
+  right: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: auto;
+}
+.rwanda-province-picker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: 360px;
+  padding: 7px;
+  border: 1px solid rgba(146, 193, 255, .2);
+  border-radius: 13px;
+  background: rgba(6, 20, 64, .56);
+  backdrop-filter: blur(12px);
+}
+.rwanda-province-picker button, .rwanda-zoom-controls button {
+  min-height: 44px;
+  border: 1px solid rgba(146, 193, 255, .2);
+  border-radius: 9px;
+  background: rgba(12, 43, 91, .8);
+  color: #d8eaff;
+  font-size: 9px;
+  font-weight: 650;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.rwanda-province-picker button { padding: 0 10px; }
+.rwanda-province-picker button:hover, .rwanda-province-picker button:focus-visible, .rwanda-province-picker button.is-active {
+  border-color: rgba(255, 168, 0, .72);
+  background: rgba(255, 168, 0, .14);
+  color: #fff1cf;
+}
+.rwanda-zoom-controls { display: grid; gap: 5px; }
+.rwanda-zoom-controls button { width: 44px; font-size: 19px; line-height: 1; }
+.rwanda-zoom-controls button:hover { border-color: #59adff; color: #fff; }
+.rwanda-map-attribution {
+  position: absolute;
+  z-index: 3;
+  right: 30px;
+  bottom: 17px;
+  color: rgba(188, 210, 241, .68);
+  font-size: 8px;
+  pointer-events: auto;
+}
+.rwanda-map-attribution:hover { color: #d6eaff; }
+.rwanda-map-attribution a { color: inherit; }
+.rwanda-map-attribution a:hover { color: #d6eaff; }
+.rwanda-scene-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+@keyframes kigali-pulse {
+  0% { opacity: .8; transform: scale(.65); }
+  85%, 100% { opacity: 0; transform: scale(1.7); }
+}
+
+@media (max-width: 1040px) {
+  .hero { min-height: min(820px, calc(100svh - 76px)); }
+  .hero-inner { padding-top: 48px; }
+  .rwanda-hero-scene { width: 58%; opacity: .9; }
+  .rwanda-scene-controls { right: 15px; }
+  .rwanda-province-picker { max-width: 370px; }
+}
+
+@media (max-width: 760px) {
+  .hero { min-height: 0; display: block; }
+  .hero-inner { position: relative; padding-top: 310px; padding-bottom: 30px; gap: 17px; }
+  .hero-copy-block { width: min(650px, 100%); max-width: 650px; }
+  .hero h1 { max-width: 650px; font-size: clamp(38px, 9.5vw, 54px); letter-spacing: -2.7px; }
+  .rwanda-hero-scene { width: 100%; height: 490px; bottom: auto; opacity: .76; mask-image: linear-gradient(180deg, #000 0%, #000 64%, transparent 100%); }
+  .rwanda-hero-art { inset: 0; transform-origin: 50% 28%; }
+  .rwanda-scene-caption { top: 14px; right: 16px; }
+  .rwanda-scene-controls { top: 60px; right: 12px; align-items: flex-start; }
+  .rwanda-province-picker { max-width: min(270px, calc(100vw - 85px)); padding: 5px; }
+  .rwanda-province-picker button { min-height: 44px; padding: 0 8px; font-size: 8px; }
+  .rwanda-zoom-controls button { width: 44px; min-height: 44px; }
+  .rwanda-map-attribution { right: 16px; bottom: 7px; font-size: 7px; }
+}
+
+@media (max-width: 420px) {
+  .hero-inner { padding-top: 285px; }
+  .rwanda-hero-scene { height: 440px; }
+  .rwanda-province-picker { max-width: calc(100vw - 76px); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .rwanda-province-picker::-webkit-scrollbar { display: none; }
+  .rwanda-province-picker button { min-height: 44px; padding: 0 6px; }
+  .rwanda-scene-controls { right: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rwanda-hero-art, .rwanda-map-province, .rwanda-kigali-pulse { animation: none; transition: none; }
+}
