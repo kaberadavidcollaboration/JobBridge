@@ -1,6 +1,16 @@
-import { reliefWebAdapter } from "./adapters/reliefweb.js";
+
+import { reliefWebRssAdapter } from "./adapters/reliefweb-rss.js";
 import { rssAdapter } from "./adapters/rss.js";
 
+function unavailableAdapter(sourceName) {
+  return async () => {
+    throw new Error(
+      `${sourceName} integration requires verified, authorized source access.`,
+    );
+  };
+}
+
+// Preserve the existing WWR group for the legacy dashboard route.
 const weWorkRemotelyFeeds = [
   ["We Work Remotely - Customer Support", "https://weworkremotely.com/categories/remote-customer-support-jobs.rss"],
   ["We Work Remotely - Product", "https://weworkremotely.com/categories/remote-product-jobs.rss"],
@@ -15,31 +25,42 @@ const weWorkRemotelyFeeds = [
   ["We Work Remotely - All Other", "https://weworkremotely.com/categories/all-other-remote-jobs.rss"],
 ];
 
-export const weWorkRemotelySources = weWorkRemotelyFeeds.map(([name, url]) => ({
-  name,
-  adapter: rssAdapter,
-  url,
-  enabled: true,
-}));
+export const weWorkRemotelySources = weWorkRemotelyFeeds.map(
+  ([name, url]) => ({
+    name,
+    adapter: rssAdapter,
+    url,
+    enabled: true,
+  }),
+);
 
+// JobBridge's new four-source Rwanda opportunities registry.
 export const sources = [
   {
     name: "ReliefWeb",
-    adapter: reliefWebAdapter,
-    url: "https://reliefweb.int/jobs/rss.xml?advanced-search=%28C198%29",
-    enabled: true,
-  },
-  ...weWorkRemotelySources,
-  {
-    name: "Jobicy",
-    adapter: rssAdapter,
-    url: "https://jobicy.com/jobs/feed",
+    adapter: reliefWebRssAdapter,
+    url: "https://reliefweb.int/jobs/rss.xml",
     enabled: true,
   },
   {
-    name: "Himalayas",
-    adapter: rssAdapter,
-    url: "https://himalayas.app/jobs/rss",
-    enabled: true,
+    name: "Devex",
+    adapter: unavailableAdapter("Devex"),
+    url: "",
+    enabled: false,
+    reason: "No authorized API or feed endpoint is configured; page scraping is not enabled.",
+  },
+  {
+    name: "Impactpool",
+    adapter: unavailableAdapter("Impactpool"),
+    url: "",
+    enabled: false,
+    reason: "No authorized API or feed endpoint is configured; page scraping is not enabled.",
+  },
+  {
+    name: "Unstop",
+    adapter: unavailableAdapter("Unstop"),
+    url: "",
+    enabled: false,
+    reason: "No authorized API or feed endpoint is configured; page scraping is not enabled.",
   },
 ];

@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { slugifyJob } from "../lib/job-validation.js";
+import { toDatabaseRow } from "./db-mapper.js";
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
@@ -16,39 +15,6 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     detectSessionInUrl: false,
   },
 });
-
-function toDatabaseRow(job) {
-  const digest = createHash("sha256")
-    .update(`${job.sourceName}\n${job.originalUrl}`)
-    .digest("hex")
-    .slice(0, 12);
-  const postedAt = new Date(job.postedAt || Date.now());
-  const postedAtValue = Number.isNaN(postedAt.getTime())
-    ? new Date().toISOString()
-    : postedAt.toISOString();
-
-  return {
-    slug: `${slugifyJob(`${job.title}-${job.sourceName}`).slice(0, 165)}-${digest}`,
-    source_name: job.sourceName,
-    title: job.title,
-    organization: job.company,
-    location: job.location,
-    location_type: /\bremote\b/i.test(job.location) ? "Remote" : "Not specified",
-    contract_type: "Not specified",
-    category: "General",
-    posted_at: postedAtValue,
-    summary: job.description.slice(0, 5_000) ||
-      `Job listing published by ${job.sourceName}.`,
-    description: job.description || null,
-    official_apply_url: job.applyUrl || job.originalUrl,
-    source_url: job.originalUrl,
-    status: "draft",
-    raw_source_payload: {
-      sourceName: job.sourceName,
-      originalUrl: job.originalUrl,
-    },
-  };
-}
 
 function isUniqueViolation(error) {
   return error?.code === "23505";

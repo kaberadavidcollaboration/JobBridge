@@ -9,7 +9,8 @@ export const pool = new Pool({
   ssl: { rejectUnauthorized: true, ca: supabaseCa },
   max: 5,
   idleTimeoutMillis: 60_000,
-  connectionTimeoutMillis: 60_000,
+  connectionTimeoutMillis: 10_000,
+  options: "-c statement_timeout=15000",
 });
 
 pool.on("error", (error) => {

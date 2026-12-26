@@ -15,6 +15,7 @@
     "api:migrate:job-content": "npm --prefix server run db:migrate:job-content",
     "api:migrate:job-taxonomy": "npm --prefix server run db:migrate:job-taxonomy",
     "api:migrate:job-source-url": "npm --prefix server run db:migrate:job-source-url",
+    "api:migrate:source-optional-apply-url": "npm --prefix server run db:migrate:source-optional-apply-url",
     "api:ingest": "npm --prefix server run ingest",
     "api:test": "npm --prefix server test"
   },

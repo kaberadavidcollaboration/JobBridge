@@ -115,3 +115,53 @@ test("times out a hung adapter and reports the failed source", async () => {
   assert.equal(result.results[0].failed, 1);
   assert.match(result.results[0].error, /timed out/i);
 });
+
+test("skips disabled sources without calling their adapters", async () => {
+  let disabledAdapterCalls = 0;
+  let enabledAdapterCalls = 0;
+  let insertedJobs = [];
+
+  const result = await runEngine({
+    sources: [
+      {
+        name: "Disabled source",
+        enabled: false,
+        url: "",
+        adapter: async () => {
+          disabledAdapterCalls += 1;
+          throw new Error("Disabled adapter must never run.");
+        },
+      },
+      {
+        name: "Enabled source",
+        enabled: true,
+        url: "https://enabled.example/jobs",
+        adapter: async () => {
+          enabledAdapterCalls += 1;
+          return [{
+            title: "Rwanda Developer",
+            company: "Example",
+            location: "Kigali, Rwanda",
+            url: "https://enabled.example/jobs/1",
+          }];
+        },
+      },
+    ],
+    db: {
+      async upsertJobs(jobs) {
+        insertedJobs = jobs;
+        return jobs.length;
+      },
+    },
+    logger: silentLogger(),
+    sourceDelayMs: 0,
+  });
+
+  assert.equal(disabledAdapterCalls, 0);
+  assert.equal(enabledAdapterCalls, 1);
+  assert.equal(insertedJobs.length, 1);
+  assert.equal(result.results.length, 1);
+  assert.equal(result.results[0].source, "Enabled source");
+  assert.equal(result.results[0].new, 1);
+  assert.equal(result.failed, 0);
+});

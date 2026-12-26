@@ -9,6 +9,7 @@ const migrationFiles = new Set([
   "006_job_descriptions_and_images.sql",
   "007_job_classification_taxonomy.sql",
   "008_jobs_source_url_upsert.sql",
+  "010_source_jobs_optional_apply_url.sql",
 ]);
 const migrationFile = process.argv[2];
 

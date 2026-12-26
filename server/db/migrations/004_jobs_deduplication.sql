@@ -23,11 +23,11 @@ BEGIN
 END;
 $$;
 
-CREATE UNIQUE INDEX jobs_source_url_unique_idx
+CREATE UNIQUE INDEX IF NOT EXISTS jobs_source_url_unique_idx
   ON public.jobs (LOWER(BTRIM(source_url)))
   WHERE source_url IS NOT NULL AND BTRIM(source_url) <> '';
 
-CREATE UNIQUE INDEX jobs_title_organization_unique_idx
+CREATE UNIQUE INDEX IF NOT EXISTS jobs_title_organization_unique_idx
   ON public.jobs (
     LOWER(REGEXP_REPLACE(BTRIM(title), '[[:space:]]+', ' ', 'g')),
     LOWER(REGEXP_REPLACE(BTRIM(organization), '[[:space:]]+', ' ', 'g'))

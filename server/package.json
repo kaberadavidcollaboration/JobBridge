@@ -15,6 +15,7 @@
     "db:migrate:job-content": "node scripts/migrate-targeted.js 006_job_descriptions_and_images.sql",
     "db:migrate:job-taxonomy": "node scripts/migrate-targeted.js 007_job_classification_taxonomy.sql",
     "db:migrate:job-source-url": "node scripts/migrate-targeted.js 008_jobs_source_url_upsert.sql",
+    "db:migrate:source-optional-apply-url": "node scripts/migrate-targeted.js 010_source_jobs_optional_apply_url.sql",
     "ingest": "node src/ingestion/run.js",
     "test:seed:local": "node scripts/seed-local-test-jobs.js",
     "test:cleanup:local": "node scripts/cleanup-local-test-jobs.js",

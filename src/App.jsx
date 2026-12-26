@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, fetchWeWorkRemotelyJobsNow, getJob, getJobs, getManagedJobs, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
+import { createJob, deleteJob, fetchRwandaSourcesNow, fetchWeWorkRemotelyJobsNow, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
@@ -1544,6 +1544,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [form, setForm] = useState(emptyJobForm);
   const [editingSlug, setEditingSlug] = useState("");
   const actionLockRef = useRef(false);
+  const csvInputRef = useRef(null);
   const [activeAction, setActiveAction] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
@@ -1708,16 +1709,59 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
   };
 
+  const handleFetchRwandaSourcesNow = async () => {
+    if (!beginAction("rwanda-sources")) return;
+    setDashboardError("");
+    setFormError("");
+    setNotice("");
+
+    try {
+      const result = await fetchRwandaSourcesNow();
+      const status = result.results
+        .map((source) => `${source.source}: found ${source.found}, new ${source.new}, failed ${source.failed}`)
+        .join(" | ");
+      setManagedJobs(await getManagedJobs());
+      setNotice(`Rwanda source import complete. ${status}`);
+      const failures = result.results
+        .filter((source) => source.failed > 0)
+        .map((source) => `${source.source}: ${source.error || `${source.failed} listing(s) failed`}`);
+      const unavailable = result.unavailable
+        .map((source) => `${source.source}: ${source.reason}`);
+      const issues = [...unavailable, ...failures];
+      if (issues.length) setDashboardError(issues.join(" | "));
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      endAction();
+    }
+  };
+
+  const handleImportCsv = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !beginAction("import-csv")) return;
+    setDashboardError("");
+    setFormError("");
+    setNotice("");
+
+    try {
+      const result = await importJobsFromCsv(await file.text());
+      setManagedJobs(await getManagedJobs());
+      setNotice(`CSV import complete: ${result.imported} imported, ${result.failed} failed.`);
+      const failures = result.results
+        .filter((row) => !row.imported)
+        .map((row) => `Row ${row.row}: ${row.error}`);
+      if (failures.length) setDashboardError(failures.join(" | "));
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      endAction();
+    }
+  };
+
   const handlePublishAllDrafts = async () => {
     if (actionLockRef.current) return;
-    const eligibleDrafts = managedJobs.filter((job) =>
-      job.status === "draft" && !isExpired(job),
-    ).length;
-    if (!eligibleDrafts) {
-      setNotice("There are no unexpired draft listings to publish.");
-      return;
-    }
-    if (!window.confirm(`Publish all ${eligibleDrafts} unexpired draft listings across every source?`)) return;
+    if (!window.confirm("Publish all approved, verified, unexpired draft listings with valid HTTPS application links?")) return;
 
     if (!beginAction("publish")) return;
     setDashboardError("");
@@ -1726,7 +1770,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     try {
       const result = await publishAllDraftJobsNow();
       setManagedJobs(await getManagedJobs());
-      setNotice(`${result.published} draft listing${result.published === 1 ? "" : "s"} published.`);
+      setNotice(result.published
+        ? `${result.published} approved draft listing${result.published === 1 ? "" : "s"} published to the database.`
+        : "No approved, verified draft listings are currently eligible for publication.");
     } catch (error) {
       setDashboardError(error.message);
     } finally {
@@ -1796,14 +1842,32 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         </div>
         {isAdmin && (
           <div className="dashboard-ingest-actions">
+            <input
+              ref={csvInputRef}
+              className="visually-hidden"
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Choose a jobs CSV file"
+              onChange={handleImportCsv}
+              disabled={isBusy}
+            />
             <button className="button button-primary dashboard-button" type="button" onClick={handleFetchWeWorkRemotelyNow} disabled={isBusy}>
               <MenuIcon name={activeAction === "fetch-wwr" ? "loader" : "refresh"} className={activeAction === "fetch-wwr" ? "is-spinning" : ""} />
               {activeAction === "fetch-wwr" ? "Importing We Work Remotely jobs..." : "Import We Work Remotely jobs"}
             </button>
+            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchRwandaSourcesNow} disabled={isBusy}>
+              <MenuIcon name={activeAction === "rwanda-sources" ? "loader" : "refresh"} className={activeAction === "rwanda-sources" ? "is-spinning" : ""} />
+              {activeAction === "rwanda-sources" ? "Importing Rwanda jobs..." : "Import Rwanda jobs"}
+            </button>
+            <button className="button button-secondary dashboard-button" type="button" onClick={() => csvInputRef.current?.click()} disabled={isBusy}>
+              <MenuIcon name={activeAction === "import-csv" ? "loader" : "download"} className={activeAction === "import-csv" ? "is-spinning" : ""} />
+              {activeAction === "import-csv" ? "Importing CSV jobs..." : "Import jobs from CSV"}
+            </button>
             <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={isBusy}>
               <MenuIcon name={activeAction === "publish" ? "loader" : "send"} className={activeAction === "publish" ? "is-spinning" : ""} />
-              {activeAction === "publish" ? "Publishing drafts..." : "Publish all drafts"}
+              {activeAction === "publish" ? "Publishing approved jobs..." : "Publish all approved jobs"}
             </button>
+            <p className="dashboard-ingest-help">CSV columns: title, company or organization, location, application_url (description is optional). Imports are saved as drafts; up to 100 jobs per file.</p>
           </div>
         )}
       </div>
