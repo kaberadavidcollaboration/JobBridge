@@ -4,14 +4,15 @@ import { parseJobsCsv } from "../src/lib/csv-job-import.js";
 
 test("maps the sample CSV headers and supports quoted commas", () => {
   const [record] = parseJobsCsv(
-    'title,company,location,description,application_url\r\n' +
-    '"Senior Developer","Payne, Roberts and Davis",Remote,"Build, test, and ship.",https://example.org/apply\r\n',
+    'title,company,location,summary,description,application_url\r\n' +
+    '"Senior Developer","Payne, Roberts and Davis",Remote,"Short role summary.","Build, test, and ship.",https://example.org/apply\r\n',
   );
 
   assert.equal(record.row, 2);
   assert.equal(record.job.title, "Senior Developer");
   assert.equal(record.job.organization, "Payne, Roberts and Davis");
-  assert.equal(record.job.summary, "Build, test, and ship.");
+  assert.equal(record.job.summary, "Short role summary.");
+  assert.equal(record.job.description, "Build, test, and ship.");
   assert.equal(record.job.official_apply_url, "https://example.org/apply");
 });
 
