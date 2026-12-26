@@ -237,6 +237,7 @@ h1, h2, h3, p { margin-top: 0; }
 .job-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .job-meta .menu-icon, .detail-meta .menu-icon { width: 14px; height: 14px; flex-basis: 14px; color: var(--muted); }
 .job-summary { color: var(--body); font-size: 11.5px; line-height: 1.6; margin: 0 0 12px 50px; max-width: 660px; }
+.job-card-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .job-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px 50px; }
 .job-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 9px; font-weight: 600; white-space: nowrap; }
 .job-tag-salary { border-color: var(--green-tint); background: var(--green-tint); color: var(--green); }
@@ -329,12 +330,6 @@ h1, h2, h3, p { margin-top: 0; }
 .source-directory .eyebrow-small { margin-bottom: 7px; }
 .source-directory h2 { color: var(--navy); font-size: 17px; margin: 0 0 8px; }
 .source-directory > p:not(.eyebrow-small) { color: var(--body); font-size: 12px; line-height: 1.6; margin-bottom: 17px; }
-.source-directory .button { gap: 8px; }
-.source-directory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 18px; }
-.source-provider { display: flex; flex-direction: column; align-items: flex-start; min-height: 170px; padding: 16px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-muted); }
-.source-provider h3 { color: var(--navy); font-size: 14px; margin: 0 0 7px; }
-.source-provider p { color: var(--body); font-size: 11px; line-height: 1.6; margin-bottom: 14px; }
-.source-provider .text-link { margin-top: auto; }
 .about-note { font-size: 11px; }
 .sources-browse-link { min-height: 39px; }
 .saved-shell { width: min(1160px, calc(100% - 48px)); min-height: calc(100vh - 149px); margin: auto; padding: 46px 0 70px; }
@@ -456,7 +451,6 @@ h1, h2, h3, p { margin-top: 0; }
 .detail-section p,
 .detail-section li,
 .trust-grid p,
-.source-provider p,
 .about-intro,
 .about-note,
 .dashboard-copy,
@@ -493,7 +487,6 @@ h1, h2, h3, p { margin-top: 0; }
 .detail-section p,
 .detail-section li,
 .trust-grid p,
-.source-provider p,
 .about-intro,
 .dashboard-copy { font-size: 13px; }
 .job-card h2 { font-size: 17px; }
@@ -645,4 +638,240 @@ h1, h2, h3, p { margin-top: 0; }
   .job-card-footer { align-items: flex-start; }
   .card-footer-info { max-width: 70%; }
   .detail-main h1 { font-size: 27px; }
+}
+
+/* ==========================================================================
+   Rwanda Job Map Styles
+   ========================================================================== */
+
+.map-shell {
+  padding: 0;
+  min-height: 100vh;
+  background: var(--color-bg, #ffffff);
+  color: var(--color-fg, #111827);
+}
+
+.map-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  background: var(--color-card, #f9fafb);
+  border-bottom: 1px solid var(--color-border, #e5e7eb);
+}
+
+.map-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-fg-muted, #6b7280);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 6px;
+  transition: background 0.2s;
+}
+
+.map-back:hover {
+  background: var(--color-hover, #f3f4f6);
+  color: var(--color-fg, #111827);
+}
+
+.map-header-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.map-header > div {
+  flex: 1;
+}
+
+.map-header .eyebrow-small {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-fg-muted, #6b7280);
+  margin: 0 0 2px 0;
+}
+
+.map-header h1 {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+  color: var(--color-fg, #111827);
+}
+
+.map-subtitle {
+  font-size: 14px;
+  color: var(--color-fg-muted, #6b7280);
+  margin: 0;
+}
+
+.map-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: calc(100vh - 72px);
+  min-height: 600px;
+}
+
+@media (min-width: 900px) {
+  .map-body {
+    flex-direction: row;
+    height: calc(100vh - 116px);
+  }
+}
+
+#rwanda-map,
+.rwanda-map-wrapper {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  background: var(--color-card, #f9fafb);
+}
+
+@media (min-width: 900px) {
+  #rwanda-map,
+  .rwanda-map-wrapper {
+    flex: 1 1 60%;
+    min-height: 0;
+    border-right: 1px solid var(--color-border, #e5e7eb);
+  }
+}
+
+.map-job-list {
+  flex: 0 0 40%;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border, #e5e7eb);
+  background: var(--color-bg, #ffffff);
+  overflow: hidden;
+}
+
+.map-job-list-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  background: var(--color-card, #f9fafb);
+}
+
+.map-job-list-header h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+  color: var(--color-fg, #111827);
+}
+
+.map-job-list-header p {
+  font-size: 13px;
+  color: var(--color-fg-muted, #6b7280);
+  margin: 0;
+}
+
+.map-job-list-items {
+  overflow-y: auto;
+  padding: 0;
+}
+
+.map-job-list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, border-left-color 0.15s;
+}
+
+.map-job-list-item:hover {
+  background: var(--color-hover, #f3f4f6);
+}
+
+.map-job-list-item-active {
+  background: var(--color-accent-bg, #eff6ff);
+  border-left: 3px solid var(--color-accent, #2563eb);
+  padding-left: 17px;
+}
+
+.map-job-list-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-job-list-item-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-fg, #111827);
+  margin: 0 0 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-job-list-item-org {
+  font-size: 12px;
+  color: var(--color-fg-muted, #6b7280);
+  margin: 0 0 4px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-job-list-item-meta {
+  font-size: 11px;
+  color: var(--color-fg-muted, #9ca3af);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.map-job-list-item-arrow {
+  font-size: 14px;
+  color: var(--color-fg-muted, #9ca3af);
+  flex-shrink: 0;
+}
+
+.map-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--color-fg-muted, #6b7280);
+}
+
+.map-empty p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.map-disclaimer {
+  font-size: 12px;
+  color: var(--color-fg-muted, #9ca3af);
+  padding: 12px 24px;
+  border-top: 1px solid var(--color-border, #e5e7eb);
+  background: var(--color-card, #f9fafb);
+  text-align: center;
+}
+
+@media (max-width: 899px) {
+  .map-body {
+    height: 60vh;
+  }
+  .map-job-list {
+    display: none;
+  }
+}
+
+
+.map-welcome {
+  font-size: 14px;
+  color: var(--color-accent, #2563eb);
+  font-weight: 600;
+  margin: 4px 0 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
