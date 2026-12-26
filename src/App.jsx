@@ -1867,7 +1867,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               <MenuIcon name={activeAction === "publish" ? "loader" : "send"} className={activeAction === "publish" ? "is-spinning" : ""} />
               {activeAction === "publish" ? "Publishing approved jobs..." : "Publish all approved jobs"}
             </button>
-            <p className="dashboard-ingest-help">CSV columns: title, company or organization, location, application_url (description is optional). Imports are saved as drafts; up to 100 jobs per file.</p>
+            <p className="dashboard-ingest-help">CSV columns: title, company or organization, location, application_url; description is optional (use “description” or “Job Description”). Imports are saved as drafts; up to 100 jobs per file.</p>
           </div>
         )}
       </div>

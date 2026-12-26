@@ -16,6 +16,17 @@ test("maps the sample CSV headers and supports quoted commas", () => {
   assert.equal(record.job.official_apply_url, "https://example.org/apply");
 });
 
+test("imports descriptions from common job-description header names", () => {
+  for (const header of ["Job Description", "job_description", "Full Job Description"]) {
+    const [record] = parseJobsCsv(
+      `title,company,location,${header},application_url\n` +
+      "Developer,Example,Remote,Long-form details,https://example.org/apply\n",
+    );
+
+    assert.equal(record.job.description, "Long-form details", header);
+  }
+});
+
 test("rejects CSVs missing required columns or with unclosed quoted fields", () => {
   assert.throws(() => parseJobsCsv("title,location\nRole,Remote"), /missing required columns/);
   assert.throws(
