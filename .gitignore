@@ -10,3 +10,6 @@ server/.env.*
 
 **/.env*
 !**/.env.example
+
+# JobBridge local job staging
+server/.jobbridge-local/

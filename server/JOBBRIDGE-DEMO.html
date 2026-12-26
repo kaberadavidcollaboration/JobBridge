@@ -1,0 +1,80 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobBridge | Project Demo</title>
+<style>
+body{margin:0;background:#f3f6fb;color:#17233b;font-family:Arial,sans-serif}
+header{background:#102b50;color:white;padding:38px 8%}
+header h1{font-size:38px;margin:0 0 8px}header p{color:#c8d8ed}
+main{max-width:1050px;margin:30px auto;padding:0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:white;border:1px solid #e1e8f0;border-radius:12px;padding:22px;margin-bottom:18px}
+.number{font-size:30px;font-weight:bold;color:#1765c1}
+h2{font-size:20px;margin-top:0}
+.tag{display:inline-block;padding:6px 10px;border-radius:20px;background:#e8f2ff;color:#1556a0;font-size:12px;font-weight:bold}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:13px;border-bottom:1px solid #e8edf3}
+th{color:#60718a;font-size:13px}
+.ok{color:#16834a;font-weight:bold}.pending{color:#a46b08;font-weight:bold}
+footer{padding:25px;text-align:center;color:#718096}
+</style>
+</head>
+<body>
+<header>
+<div>JOBBRIDGE • PROJECT PROGRESS</div>
+<h1>Connecting Opportunities to Rwanda</h1>
+<p>Automated job discovery, processing and publication platform.</p>
+<span class="tag">BACKEND DEVELOPMENT DEMO</span>
+</header>
+<main>
+<div class="grid">
+<div class="card"><div class="number">43 / 43</div><p>Backend tests passed</p><span class="ok">All tests passing</span></div>
+<div class="card"><div class="number">4</div><p>Target job sources configured</p></div>
+<div class="card"><div class="number">3</div><p>Processing retries supported</p></div>
+</div>
+
+<div class="card">
+<h2>Ingestion Engine</h2>
+<p>The backend has a unified ingestion engine designed to:</p>
+<ul>
+<li>Collect opportunities from configured sources.</li>
+<li>Normalize job titles, descriptions, organizations and locations.</li>
+<li>Remove duplicate listings using source URLs.</li>
+<li>Handle request failures and retry unsuccessful requests.</li>
+<li>Validate application links and Rwanda eligibility.</li>
+<li>Stage imported opportunities before publication.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Source Integration Status</h2>
+<table>
+<tr><th>Source</th><th>Status</th><th>Integration</th></tr>
+<tr><td>ReliefWeb</td><td class="ok">Enabled</td><td>API adapter implemented</td></tr>
+<tr><td>Devex</td><td class="pending">Pending</td><td>Authorized access required</td></tr>
+<tr><td>Impactpool</td><td class="pending">Pending</td><td>Permission / integration required</td></tr>
+<tr><td>Unstop</td><td class="pending">Pending</td><td>Verified access required</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Data Protection & Publication</h2>
+<ul>
+<li>Local staging is separated from the production database.</li>
+<li>Jobs require Rwanda eligibility verification.</li>
+<li>Unverified application URLs are not treated as official links.</li>
+<li>Publication approval safeguards are implemented.</li>
+<li>Existing production records are protected during development.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Current Integration Blocker</h2>
+<p>Live API collection is currently experiencing outbound HTTPS connection timeouts. Supabase REST connectivity is also under investigation.</p>
+<p class="pending">Live imports and Supabase synchronization are not yet confirmed.</p>
+</div>
+</main>
+<footer>JobBridge • Development Progress Report • 24 December 2026</footer>
+</body>
+</html>

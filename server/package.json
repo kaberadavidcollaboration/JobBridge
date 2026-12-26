@@ -19,7 +19,8 @@
     "ingest": "node src/ingestion/run.js",
     "test:seed:local": "node scripts/seed-local-test-jobs.js",
     "test:cleanup:local": "node scripts/cleanup-local-test-jobs.js",
-    "test": "node --test"
+    "test": "node --test",
+    "import:local": "node scripts/import-local.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

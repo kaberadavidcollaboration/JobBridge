@@ -9,7 +9,21 @@ export async function authenticate(req, res, next) {
 
   try {
     const { data: { user }, error } = await supabase.auth.getUser(match[1]);
+    if (error && error.status !== 400 && error.status !== 401) {
+      console.error("Supabase access-token verification failed.", {
+        code: error.code || null,
+        status: error.status || null,
+      });
+      return res.status(502).json({
+        error: "The API could not verify your sign-in with Supabase. Check Supabase connectivity and try again.",
+      });
+    }
+
     if (error || !user) {
+      console.warn("Supabase rejected an API access token.", {
+        code: error?.code || null,
+        status: error?.status || null,
+      });
       return res.status(401).json({ error: "The access token is invalid or expired." });
     }
 

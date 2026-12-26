@@ -10,8 +10,8 @@
   font-optical-sizing: auto;
   font-weight: 400;
   --navy: #10243e;
-  --body: #475569;
-  --muted: #64748b;
+  --body: #334155;
+  --muted: #52657a;
   --border: #dce5f0;
   --blue: #2563eb;
   --blue-hover: #1d4ed8;
@@ -36,8 +36,8 @@
   color: #e2e8f0;
   background: #0b1220;
   --navy: #e2e8f0;
-  --body: #a8b7ca;
-  --muted: #94a3b8;
+  --body: #cbd5e1;
+  --muted: #b4c1d3;
   --border: #28364a;
   --blue: #7aa7ff;
   --blue-hover: #9bbcff;
@@ -447,6 +447,80 @@ h1, h2, h3, p { margin-top: 0; }
 .login-card form .button { width: 100%; min-height: 44px; font-size: 12px; }
 .login-notice { margin: 12px 0 0; padding: 9px 10px; border-radius: 5px; background: var(--blue-tint); color: var(--body); font-size: 10px; line-height: 1.5; }
 .login-signup { text-align: center; color: var(--body); font-size: 11px; margin: 20px 0 0; }
+
+/* Keep secondary text readable and avoid low-contrast minimalist copy. */
+.sidebar-nav a,
+.sidebar-login-link,
+.sidebar-promo p,
+.job-summary,
+.detail-section p,
+.detail-section li,
+.trust-grid p,
+.source-provider p,
+.about-intro,
+.about-note,
+.dashboard-copy,
+.dashboard-form > label,
+.login-copy,
+.login-signup,
+.login-story ul {
+  color: var(--body);
+}
+
+.sidebar-section-label,
+.eyebrow-small,
+.result-count,
+.source-attribution,
+.organization-name,
+.job-tag,
+.summary-panel dt,
+.saved-heading > p:last-child,
+.dashboard-stat-detail,
+.dashboard-job p,
+.dashboard-readonly,
+.external-note {
+  color: var(--muted);
+}
+
+.hero-copy,
+.login-story ul { color: #eef4fb; }
+
+.sidebar-nav a { font-size: 13.5px; }
+.sidebar-promo strong { font-size: 11.5px; }
+.sidebar-promo p { font-size: 10.5px; }
+.hero-copy { font-size: 16px; }
+.job-summary,
+.detail-section p,
+.detail-section li,
+.trust-grid p,
+.source-provider p,
+.about-intro,
+.dashboard-copy { font-size: 13px; }
+.job-card h2 { font-size: 17px; }
+.job-meta,
+.source-attribution,
+.deadline,
+.job-tag { font-size: 11px; }
+.collection-heading h2,
+.trust-heading h2,
+.detail-section h2,
+.source-directory h2 { color: var(--navy); }
+.button-primary { color: #ffffff; font-weight: 800; }
+.button-secondary,
+.filter-toggle,
+.theme-toggle,
+.header-login,
+.social-login-button { font-weight: 700; }
+.dashboard-form input::placeholder,
+.dashboard-form textarea::placeholder,
+.managed-search input::placeholder,
+.login-card input::placeholder,
+.header-search input::placeholder,
+.search-box input::placeholder,
+.hero-search-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 
 @media (max-width: 900px) {
   .left-sidebar { width: 220px; flex-basis: 220px; }

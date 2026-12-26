@@ -1,0 +1,52 @@
+﻿
+
+Service : ReliefWeb
+Status  : SERVER RESPONDED
+DNS     : PASS
+TCP     : True
+HTTP    : 400
+Time    : 4164 ms
+Error   : The remote server returned an error: (400) Bad Request.
+
+Service : Devex
+Status  : SERVER RESPONDED
+DNS     : PASS
+TCP     : True
+HTTP    : 403
+Time    : 2225 ms
+Error   : The remote server returned an error: (403) Forbidden.
+
+Service : Impactpool
+Status  : SERVER RESPONDED
+DNS     : PASS
+TCP     : True
+HTTP    : 403
+Time    : 1514 ms
+Error   : The remote server returned an error: (403) Forbidden.
+
+Service : GitHub
+Status  : SERVER RESPONDED
+DNS     : PASS
+TCP     : True
+HTTP    : 200
+Time    : 9267 ms
+Error   : None
+
+Service : HTTP
+Status  : SERVER RESPONDED
+DNS     : PASS
+TCP     : True
+HTTP    : 200
+Time    : 953 ms
+Error   : None
+
+Service : HTTPS
+Status  : SERVER RESPONDED
+DNS     : PASS
+TCP     : True
+HTTP    : 200
+Time    : 921 ms
+Error   : None
+
+
+
