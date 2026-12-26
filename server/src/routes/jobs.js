@@ -548,10 +548,12 @@ router.post(
       try {
         const matchingJob = await findMatchingJob(pool, valuesByColumn);
         if (matchingJob) {
-          const updatedJob = await backfillMissingDescription(
-            matchingJob.id,
-            valuesByColumn.description,
-          );
+          const updatedJob = matchingJob.description?.trim()
+            ? null
+            : await backfillMissingDescription(
+              matchingJob.id,
+              valuesByColumn.description,
+            );
           if (updatedJob) {
             results.push({ row, imported: false, updated: true, job: updatedJob });
             continue;

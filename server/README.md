@@ -57,6 +57,7 @@ Provider setup guides: [Google](https://supabase.com/docs/guides/auth/social-sig
 - `GET /api/jobs/manage` — authenticated employer/admin listings (employers see only their own; administrators see all; maximum 100)
 - `POST /api/jobs/ingest` — administrator-only import of the 11 We Work Remotely RSS categories; source failures are isolated and listings are created as drafts
 - `POST /api/jobs/ingest/rwanda-sources` — administrator-only import using the configured Rwanda-focused source registry; returns results and unavailable-source reasons
+- `POST /api/jobs/import-csv` — administrator-only CSV import; matching non-closed jobs with blank descriptions are updated and returned to draft review
 - `POST /api/jobs/publish-all` — administrator-only; publishes only approved, verified, unchanged Rwanda-eligible drafts that meet URL and deadline requirements
 - `GET /api/auth/me` — current Supabase user and application role
 - `POST /api/jobs` — authenticated employer/admin; employer submissions default to draft
