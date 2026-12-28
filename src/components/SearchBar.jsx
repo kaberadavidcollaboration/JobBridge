@@ -23,15 +23,15 @@ export default function SearchBar({
         </div>
       </label>
       <label className="hero-search-field hero-search-location">
-        <span>Where</span>
+        <span>City or district</span>
         <div>
           <MenuIcon name="map-pin" />
           <input
             type="text"
             value={locationValue}
             onChange={(event) => onLocationChange(event.target.value)}
-            placeholder="City or country"
-            aria-label="City or country"
+            placeholder="City or district"
+            aria-label="City or district"
           />
         </div>
       </label>
