@@ -5,7 +5,8 @@ import { authenticate, requireRole } from "../middleware/auth.js";
 import { slugifyJob, validateJobPayload } from "../lib/job-validation.js";
 import { parseJobsCsv } from "../lib/csv-job-import.js";
 import { runJobSources } from "../ingestion/run.js";
-import { sources, weWorkRemotelySources } from "../ingestion/sources.js";
+import { sources } from "../ingestion/sources.js";
+import { generateRwandaCsvFromFeeds } from "../ingestion/rss-to-csv.js";
 import { findMatchingJob } from "../lib/job-deduplication.js";
 import {
   approveJob,
@@ -208,6 +209,7 @@ router.get("/", async (req, res) => {
   const clauses = [
     "status = 'active'",
     "(deadline_at IS NULL OR deadline_at >= NOW())",
+    "COALESCE(source_name, '') NOT ILIKE 'We Work Remotely%'",
   ];
 
   const values = [];
@@ -431,7 +433,7 @@ router.get("/", async (req, res) => {
   const filter = clauses.join(" AND ");
 
   const { rows } = await pool.query(
-    `SELECT ${responseColumns.join(", ")}
+    `SELECT ${responseColumns.join(", ")}, COUNT(*) OVER() AS total_count
      FROM public.jobs
      WHERE ${filter}
      ORDER BY posted_at DESC
@@ -440,9 +442,10 @@ router.get("/", async (req, res) => {
     [...values, limit, offset],
   );
 
+  const total = rows.length ? Number(rows[0].total_count) : 0;
   return res.json({
-    jobs: rows,
-    pagination: { limit, offset },
+    jobs: rows.map(({ total_count: _totalCount, ...job }) => job),
+    pagination: { limit, offset, total },
   });
 });
 
@@ -473,13 +476,15 @@ router.post(
   authenticate,
   requireRole("admin"),
   async (_req, res) => {
-    const result = await runJobSources({
-      sourceList: weWorkRemotelySources,
-    });
+    const result = await runJobSources({ sourceList: sources });
+    const unavailable = sources
+      .filter((source) => !source.enabled)
+      .map(({ name, reason }) => ({ source: name, reason }));
 
     return res.json({
-      message: "We Work Remotely import complete.",
+      message: "Rwanda/NGO job source import complete.",
       ...result,
+      unavailable,
     });
   },
 );
@@ -503,6 +508,20 @@ router.post(
   },
 );
 
+router.post(
+  "/generate-csv-from-feeds",
+  authenticate,
+  requireRole("admin"),
+  async (req, res) => {
+    try {
+      const result = await generateRwandaCsvFromFeeds(req.body?.feeds);
+      return res.json(result);
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  },
+);
+
 // Import administrator-provided CSV listings as drafts.
 router.post(
   "/import-csv",
@@ -511,21 +530,38 @@ router.post(
   async (req, res, next) => {
     let records;
     try {
-      records = parseJobsCsv(req.body?.csv);
+      records = parseJobsCsv(req.body?.csv, {
+        defaultSourceName: req.body?.sourceName,
+      });
     } catch (error) {
       return res.status(400).json({ error: error.message });
     }
 
     const results = [];
-    for (const { row, job, error: csvError } of records) {
+    for (const {
+      row,
+      title: rowTitle,
+      job,
+      error: csvError,
+      skipped,
+      skipReason,
+      eligibilityStatus,
+      eligibilityReason,
+      reviewReasons = [],
+    } of records) {
+      const reportTitle = rowTitle || job?.title || `CSV row ${row}`;
       if (csvError) {
-        results.push({ row, imported: false, error: csvError });
+        results.push({ row, title: reportTitle, imported: false, error: csvError });
+        continue;
+      }
+      if (skipped) {
+        results.push({ row, title: reportTitle, imported: false, skipped: true, reason: skipReason });
         continue;
       }
 
-      const parsed = validateJobPayload(job);
+      const parsed = validateJobPayload(job, { allowMissingApplyUrl: true });
       if (parsed.errors.length) {
-        results.push({ row, imported: false, error: parsed.errors.join(" ") });
+        results.push({ row, title: reportTitle, imported: false, error: parsed.errors.join(" ") });
         continue;
       }
 
@@ -555,10 +591,18 @@ router.post(
               valuesByColumn.description,
             );
           if (updatedJob) {
-            results.push({ row, imported: false, updated: true, job: updatedJob });
+            results.push({
+              row,
+              title: reportTitle,
+              imported: false,
+              updated: true,
+              eligibilityStatus,
+              eligibilityReason,
+              job: updatedJob,
+            });
             continue;
           }
-          results.push({ row, imported: false, error: "A matching job listing already exists." });
+          results.push({ row, title: reportTitle, imported: false, error: "A matching job listing already exists." });
           continue;
         }
 
@@ -570,10 +614,19 @@ router.post(
            RETURNING ${responseColumns.join(", ")}`,
           values,
         );
-        results.push({ row, imported: true, job: rows[0] });
+        results.push({
+          row,
+          title: reportTitle,
+          imported: true,
+          eligibilityStatus,
+          eligibilityReason,
+          reviewRequired: reviewReasons.length > 0,
+          reviewReasons,
+          job: rows[0],
+        });
       } catch (error) {
         if (error.code === "23505") {
-          results.push({ row, imported: false, error: "A matching job listing already exists." });
+          results.push({ row, title: reportTitle, imported: false, error: "A matching job listing already exists." });
           continue;
         }
         return next(error);
@@ -582,14 +635,38 @@ router.post(
 
     const imported = results.filter((result) => result.imported).length;
     const updated = results.filter((result) => result.updated).length;
+    const skipped = results.filter((result) => result.skipped).length;
+    const reviewRequired = results.filter((result) =>
+      result.imported && result.reviewRequired,
+    ).length;
     return res.status(200).json({
       imported,
       updated,
-      failed: results.length - imported - updated,
-      results: results.map(({ row, imported: wasImported, updated: wasUpdated, error }) => ({
+      skipped,
+      reviewRequired,
+      failed: results.length - imported - updated - skipped,
+      results: results.map(({
         row,
+        title,
+        imported: wasImported,
+        updated: wasUpdated,
+        skipped: wasSkipped,
+        eligibilityStatus,
+        eligibilityReason,
+        reviewRequired: needsReview,
+        reviewReasons,
+        reason,
+        error,
+      }) => ({
+        row,
+        title,
         imported: wasImported,
         updated: Boolean(wasUpdated),
+        skipped: Boolean(wasSkipped),
+        ...(eligibilityStatus ? { eligibilityStatus } : {}),
+        ...(eligibilityReason ? { eligibilityReason } : {}),
+        ...(needsReview ? { reviewRequired: true, reviewReasons } : {}),
+        ...(reason ? { reason } : {}),
         ...(error ? { error } : {}),
       })),
     });
@@ -672,7 +749,9 @@ router.get("/:slug", async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${responseColumns.join(", ")}
      FROM public.jobs
-     WHERE slug = $1 AND status = 'active'`,
+     WHERE slug = $1
+       AND status = 'active'
+       AND COALESCE(source_name, '') NOT ILIKE 'We Work Remotely%'`,
     [req.params.slug],
   );
 

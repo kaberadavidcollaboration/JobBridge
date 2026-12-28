@@ -10,11 +10,12 @@ export default function Hero({
   onLocationChange,
   onSubmit,
   onQuickFilter,
+  onSelectMapPlace,
   stats,
 }) {
   return (
     <section className="hero" aria-labelledby="hero-title">
-      <RwandaHeroScene />
+      <RwandaHeroScene onSelectPlace={onSelectMapPlace} />
       <div className="hero-inner">
         <div className="hero-copy-block">
           <p className="eyebrow"><MenuIcon name="sparkles" className="eyebrow-star" /> RWANDA’S NEXT OPPORTUNITY STARTS HERE</p>

@@ -21,6 +21,17 @@ test("validates and normalizes a job payload", () => {
   assert.equal(result.data.official_apply_url, validJob.official_apply_url);
 });
 
+test("allows source CSV drafts without an application URL while keeping it required elsewhere", () => {
+  const missingApplyUrl = { ...validJob, official_apply_url: null };
+  assert.ok(validateJobPayload(missingApplyUrl).errors.some((error) =>
+    error.includes("official_apply_url"),
+  ));
+
+  const csvDraft = validateJobPayload(missingApplyUrl, { allowMissingApplyUrl: true });
+  assert.deepEqual(csvDraft.errors, []);
+  assert.equal(csvDraft.data.official_apply_url, null);
+});
+
 test("rejects unsafe application URLs and invalid list fields", () => {
   const result = validateJobPayload({
     ...validJob,

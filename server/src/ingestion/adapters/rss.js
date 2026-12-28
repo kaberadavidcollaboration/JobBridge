@@ -7,7 +7,15 @@ async function getParser() {
   if (!parserPromise) {
     parserPromise = import("rss-parser").then(({ default: Parser }) => new Parser({
       customFields: {
-        item: ["content:encoded", "dc:creator", "company", "location"],
+        item: [
+          "content:encoded",
+          "dc:creator",
+          "company",
+          "location",
+          "applyUrl",
+          "apply_url",
+          "application_url",
+        ],
       },
     }));
   }
@@ -47,7 +55,7 @@ function getLocation(item, description, source) {
   );
   if (knownLocation) return knownLocation;
 
-  if (/we work remotely|jobicy|himalayas/i.test(source.name)) return "Remote";
+  if (/jobicy|himalayas/i.test(source.name)) return "Remote";
   return "Not specified";
 }
 
@@ -62,10 +70,6 @@ function getCompany(item, source, title, description) {
   );
   if (companyMatch) return companyMatch[1].trim();
 
-  if (/we work remotely/i.test(source.name)) {
-    const prefix = title.match(/^([^:]{2,100}):\s+\S/);
-    if (prefix) return prefix[1].trim();
-  }
   return source.name;
 }
 
@@ -77,6 +81,7 @@ export async function fetchRssJobs({
   parserImpl,
 }) {
   const response = await fetchImpl(url, {
+    redirect: "error",
     headers: {
       Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
       "User-Agent": "JobBridgePublicFeedImporter/1.0",
@@ -84,7 +89,16 @@ export async function fetchRssJobs({
     signal,
   });
   if (!response.ok) {
-    throw new Error(`${source.name} feed request failed with HTTP ${response.status}.`);
+    let reason = "";
+    try {
+      const payload = await response.json();
+      if (typeof payload?.error === "string") reason = payload.error.slice(0, 200);
+    } catch {
+      reason = "";
+    }
+    throw new Error(
+      `${source.name} feed request failed with HTTP ${response.status}${reason ? `: ${reason}` : "."}`,
+    );
   }
 
   const xml = await response.text();
@@ -104,7 +118,7 @@ export async function fetchRssJobs({
       url: asText(item.link || item.guid),
       postedAt: item.isoDate || item.pubDate || null,
       description,
-      applyUrl: asText(item.applyUrl) || undefined,
+      applyUrl: asText(item.applyUrl || item.apply_url || item.application_url) || undefined,
       categories: (item.categories || []).map(asText),
     };
   });

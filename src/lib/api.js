@@ -14,7 +14,35 @@ async function sendRequest(path, method, body, accessToken) {
   });
 }
 
-async function request(path, { method = "GET", body } = {}) {
+async function readResponseText(response, onProgress) {
+  const contentLength = Number(response.headers.get("content-length"));
+  const reader = response.body?.getReader?.();
+  if (!reader || !Number.isFinite(contentLength) || contentLength <= 0) {
+    const text = await response.text();
+    onProgress?.({ progress: 100, loaded: contentLength || null, total: contentLength || null });
+    return text;
+  }
+
+  const decoder = new TextDecoder();
+  let text = "";
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    loaded += value.byteLength;
+    text += decoder.decode(value, { stream: true });
+    onProgress?.({
+      progress: Math.min(99, Math.floor((loaded / contentLength) * 100)),
+      loaded,
+      total: contentLength,
+    });
+  }
+  text += decoder.decode();
+  onProgress?.({ progress: 100, loaded, total: contentLength });
+  return text;
+}
+
+async function request(path, { method = "GET", body, onProgress } = {}) {
   let accessToken;
   if (supabase) {
     const { data, error } = await supabase.auth.getSession();
@@ -22,6 +50,7 @@ async function request(path, { method = "GET", body } = {}) {
     accessToken = data.session?.access_token;
   }
 
+  if (method === "GET") onProgress?.({ progress: 0, loaded: 0, total: null });
   let response = await sendRequest(path, method, body, accessToken);
   let retriedWithRefreshedToken = false;
 
@@ -40,7 +69,7 @@ async function request(path, { method = "GET", body } = {}) {
     retriedWithRefreshedToken = true;
   }
 
-  const responseText = await response.text();
+  const responseText = await readResponseText(response, method === "GET" ? onProgress : undefined);
   let payload;
 
   try {
@@ -64,46 +93,63 @@ async function request(path, { method = "GET", body } = {}) {
   return payload;
 }
 
-export async function getJobs() {
+export async function getJobs(onProgress) {
   const jobs = [];
   const limit = 100;
+  let total = null;
+  onProgress?.({ progress: 0, loaded: 0, total });
   for (let offset = 0; offset < 10_000; offset += limit) {
     const payload = await request(`/jobs?limit=${limit}&offset=${offset}`);
     if (!Array.isArray(payload?.jobs)) {
       throw new Error("API response did not contain a jobs list.");
     }
+    if (Number.isInteger(payload.pagination?.total) && payload.pagination.total >= 0) {
+      total = payload.pagination.total;
+    }
     jobs.push(...payload.jobs);
-    if (payload.jobs.length < limit) break;
+    if (total !== null) {
+      onProgress?.({
+        progress: total === 0 ? 100 : Math.min(99, Math.floor((jobs.length / total) * 100)),
+        loaded: jobs.length,
+        total,
+      });
+    } else {
+      onProgress?.({ progress: null, loaded: jobs.length, total: null });
+    }
+    if (total !== null ? jobs.length >= total : payload.jobs.length < limit) break;
   }
+  if (total !== null && jobs.length < total) {
+    throw new Error("Could not load all opportunities; the result set exceeds the supported page limit.");
+  }
+  onProgress?.({ progress: 100, loaded: jobs.length, total: total ?? jobs.length });
   return jobs;
 }
 
-export async function getManagedJobs() {
-  const payload = await request("/jobs/manage");
+export async function getManagedJobs(onProgress) {
+  const payload = await request("/jobs/manage", { onProgress });
   if (!Array.isArray(payload?.jobs)) {
     throw new Error("API response did not contain managed jobs.");
   }
   return payload.jobs;
 }
 
-export async function fetchWeWorkRemotelyJobsNow() {
-  return request("/jobs/ingest", { method: "POST" });
+export async function importJobsFromCsv(csv, sourceName = "") {
+  return request("/jobs/import-csv", {
+    method: "POST",
+    body: { csv, ...(sourceName ? { sourceName } : {}) },
+  });
 }
 
-export async function fetchRwandaSourcesNow() {
-  return request("/jobs/ingest/rwanda-sources", { method: "POST" });
-}
-
-export async function importJobsFromCsv(csv) {
-  return request("/jobs/import-csv", { method: "POST", body: { csv } });
+export async function generateRwandaCsvFromFeeds(feeds) {
+  return request("/jobs/generate-csv-from-feeds", { method: "POST", body: { feeds } });
 }
 
 export async function publishAllDraftJobsNow() {
   return request("/jobs/publish-all", { method: "POST" });
 }
 
-export async function getJob(slug) {
-  const payload = await request(`/jobs/${encodeURIComponent(slug)}`);
+export async function getJob(slug, onProgress) {
+  const payload = await request(`/jobs/${encodeURIComponent(slug)}`, { onProgress });
   if (!payload?.job) {
     throw new Error("API response did not contain the requested job.");
   }

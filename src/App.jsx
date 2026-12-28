@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, fetchRwandaSourcesNow, fetchWeWorkRemotelyJobsNow, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
+import { createJob, deleteJob, generateRwandaCsvFromFeeds, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
@@ -12,11 +12,82 @@ import Hero from "./components/Hero.jsx";
 import CommandPalette from "./components/CommandPalette.jsx";
 import Footer from "./components/Footer.jsx";
 import FilterPanel from "./components/FilterPanel.jsx";
+import LoadProgress from "./components/LoadProgress.jsx";
 import MapPage from "./components/MapPage.jsx";
 import MenuIcon from "./components/MenuIcon.jsx";
 import JobCard, { ApplyLink, OrganizationImage } from "./components/JobCard.jsx";
 import { JobCardSkeleton } from "./components/Skeleton.jsx";
 import { deadlineLabel, formatDate, getOrganizationName, getSavedJobs, isExpired, saveJob } from "./lib/job-utils.js";
+
+const RSS_SOURCE_NAMES = ["ReliefWeb", "Impactpool", "Devex", "Unstop"];
+const RWANDA_PROVINCE_TERMS = {
+  "Eastern Province": ["eastern province", "rwamagana", "nyagatare", "kayonza", "ngoma", "kirehe", "bugesera", "gatsibo"],
+  "Northern Province": ["northern province", "musanze", "gicumbi", "gakenke", "burera", "rulindo"],
+  "Southern Province": ["southern province", "huye", "nyanza", "nyamagabe", "nyaruguru", "gisagara", "kamonyi", "ruhango", "muhanga"],
+  "Western Province": ["western province", "rubavu", "rusizi", "karongi", "nyamasheke", "rutsiro", "ngororero", "nyabihu"],
+  "Kigali": ["kigali", "gasabo", "kicukiro", "nyarugenge"],
+};
+
+function summarizeCsvRowErrors(results) {
+  const groupedErrors = new Map();
+  for (const result of results) {
+    if (result.imported || result.updated || !result.error) continue;
+    const rows = groupedErrors.get(result.error) || [];
+    rows.push(result.row);
+    groupedErrors.set(result.error, rows);
+  }
+
+  return [...groupedErrors.entries()].map(([error, rows]) => {
+    const ranges = [];
+    let start = rows[0];
+    let end = rows[0];
+    for (const row of rows.slice(1)) {
+      if (row === end + 1) {
+        end = row;
+      } else {
+        ranges.push(start === end ? `${start}` : `${start}-${end}`);
+        start = row;
+        end = row;
+      }
+    }
+    ranges.push(start === end ? `${start}` : `${start}-${end}`);
+    return `${rows.length} row${rows.length === 1 ? "" : "s"} need attention (CSV row${rows.length === 1 ? "" : "s"} ${ranges.join(", ")}): ${error}`;
+  }).join(" | ");
+}
+
+function summarizeCsvReview(results) {
+  const groupedReasons = new Map();
+  for (const result of results) {
+    if (!result.reviewRequired) continue;
+    for (const reason of result.reviewReasons || []) {
+      const rows = groupedReasons.get(reason) || [];
+      rows.push(result.row);
+      groupedReasons.set(reason, rows);
+    }
+  }
+
+  return [...groupedReasons.entries()].map(([reason, rows]) => {
+    const rowList = rows.slice(0, 8).join(", ");
+    const suffix = rows.length > 8 ? `, and ${rows.length - 8} more` : "";
+    return `${reason} (CSV row${rows.length === 1 ? "" : "s"} ${rowList}${suffix})`;
+  }).join("; ");
+}
+
+function summarizeCsvEligibility(results) {
+  const groupedEvidence = new Map();
+  for (const result of results) {
+    if ((!result.imported && !result.updated) || !result.eligibilityReason) continue;
+    const rows = groupedEvidence.get(result.eligibilityReason) || [];
+    rows.push(result.row);
+    groupedEvidence.set(result.eligibilityReason, rows);
+  }
+
+  return [...groupedEvidence.entries()].map(([reason, rows]) => {
+    const rowList = rows.slice(0, 8).join(", ");
+    const suffix = rows.length > 8 ? `, and ${rows.length - 8} more` : "";
+    return `${rows.length} row${rows.length === 1 ? "" : "s"} matched: ${reason} (CSV row${rows.length === 1 ? "" : "s"} ${rowList}${suffix})`;
+  }).join("; ");
+}
 
 function SignOutButton({ className, onMobileClose }) {
   const navigate = useNavigate();
@@ -129,10 +200,12 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const query = searchParams.get("q") || "";
+  const locationParam = searchParams.get("location") || "";
+  const countryParam = searchParams.get("country") || "";
 
   // Filter state
-  const [locationFilter, setLocationFilter] = useState("All locations");
-  const [countryFilter, setCountryFilter] = useState(null);
+  const [locationFilter, setLocationFilter] = useState(locationParam || "All locations");
+  const [countryFilter, setCountryFilter] = useState(countryParam || null);
   const [organizationFilter, setOrganizationFilter] = useState("");
   const [jobFunctionFilter, setJobFunctionFilter] = useState("");
   const [sectorFilter, setSectorFilter] = useState("");
@@ -151,6 +224,15 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [debouncedHeroSearch, setDebouncedHeroSearch] = useState(query);
 
   useEffect(() => setHeroSearch(query), [query]);
+  useEffect(() => {
+    setLocationFilter(locationParam || "All locations");
+    setCountryFilter(countryParam || null);
+    if (locationParam) {
+      window.setTimeout(() => {
+        document.querySelector(".results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 0);
+    }
+  }, [locationParam, countryParam]);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedHeroSearch(heroSearch.trim()), 180);
     return () => window.clearTimeout(timer);
@@ -225,9 +307,12 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
           : (job.skills || []).some((skill) => skillsSet.has(skill.toLowerCase()));
 
         const normalizedLocation = locationFilter.toLowerCase();
+        const locationTerms = RWANDA_PROVINCE_TERMS[locationFilter] || [normalizedLocation];
         const matchesLocation = locationFilter === "All locations"
           || job.location_type === locationFilter
-          || [job.city, job.location].some((value) => typeof value === "string" && value.toLowerCase().includes(normalizedLocation));
+          || [job.city, job.location, job.duty_station].some((value) =>
+            typeof value === "string" && locationTerms.some((term) => value.toLowerCase().includes(term)),
+          );
 
         const matchesCountry = countryFilter === null
           || job.country_code === countryFilter;
@@ -250,6 +335,15 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   }, [jobs, query, locationFilter, countryFilter, organizationFilter, jobFunctionFilter,
     sectorFilter, seniorityFilter, contractFilter, workArrangementFilter, organisationTypeFilter, debouncedHeroSearch,
     datePostedFilter, closingDateFilter, experienceFilter, skillsFilter, sort, menuMode]);
+  const isSearching = heroSearch.trim() !== debouncedHeroSearch;
+
+  const selectMapPlace = (province) => {
+    const place = province === "Kigali Province" || province === "City of Kigali"
+      ? "Kigali"
+      : province;
+    const params = new URLSearchParams({ country: "RW", location: place });
+    navigate(`/jobs?${params.toString()}`);
+  };
 
   const applyQuickFilter = (filter) => {
     if (filter === "Remote") setWorkArrangementFilter("Remote");
@@ -288,6 +382,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   return (
     <>
       <Hero
+        onSelectMapPlace={selectMapPlace}
         searchValue={heroSearch}
         onSearchChange={setHeroSearch}
         locationValue={heroLocation}
@@ -296,7 +391,11 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
           event.preventDefault();
           const nextQuery = heroSearch.trim();
           setLocationFilter(heroLocation.trim() || "All locations");
-          navigate(nextQuery ? `/?q=${encodeURIComponent(nextQuery)}` : "/");
+          const params = new URLSearchParams();
+          if (nextQuery) params.set("q", nextQuery);
+          if (heroLocation.trim()) params.set("location", heroLocation.trim());
+          const search = params.toString();
+          navigate(search ? `/?${search}` : "/");
         }}
         onQuickFilter={applyQuickFilter}
         stats={{ jobs: jobs.length, companies: companyCount, addedToday: jobsAddedToday }}
@@ -377,6 +476,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
           {filtersOpen && (
             <FilterPanel
               onClose={() => setFiltersOpen(false)}
+              onClearFilters={clearFilters}
               locationFilter={locationFilter}
               setLocationFilter={setLocationFilter}
               countryFilter={countryFilter}
@@ -406,7 +506,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
               organizations={organizations}
             />
           )}
-          <section className="results" aria-labelledby="results-title">
+          <section className="results" aria-labelledby="results-title" aria-busy={loading || isSearching}>
             <div className="results-heading">
               <div>
                 <p className="eyebrow-small">OPPORTUNITIES AROUND THE WORLD</p>
@@ -414,7 +514,11 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
                   {menuMode === "internships" ? "Internship opportunities" : menuMode === "graduate" ? "Graduate opportunities" : "Find your next role"}
                 </h2>
                 <p className="result-count">
-                  {loading ? "Loading opportunities..." : `${visibleJobs.length} open ${visibleJobs.length === 1 ? "position" : "positions"}`}
+                  {loading
+                    ? "Loading opportunities..."
+                    : isSearching
+                      ? <><MenuIcon name="loader" className="is-spinning" /> Updating search results...</>
+                      : `${visibleJobs.length} open ${visibleJobs.length === 1 ? "position" : "positions"}`}
                 </p>
               </div>
               <div className="results-actions">
@@ -483,6 +587,7 @@ function JobDetailPage({ jobs = [] }) {
   const { slug } = useParams();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [jobLoadProgress, setJobLoadProgress] = useState({ progress: 0, loaded: 0, total: null });
   const [jobError, setJobError] = useState("");
   const [saved, setSaved] = useState(() => getSavedJobs().includes(slug));
   const [saveError, setSaveError] = useState("");
@@ -499,7 +604,10 @@ function JobDetailPage({ jobs = [] }) {
     setJob(null);
     setJobError("");
     setLoading(true);
-    getJob(slug)
+    setJobLoadProgress({ progress: 0, loaded: 0, total: null });
+    getJob(slug, (progress) => {
+      if (active) setJobLoadProgress(progress);
+    })
       .then((result) => {
         if (active) setJob(result);
       })
@@ -515,7 +623,11 @@ function JobDetailPage({ jobs = [] }) {
   }, [slug]);
 
   if (loading) {
-    return <main className="not-found"><p className="api-message" role="status">Loading opportunity...</p></main>;
+    return (
+      <main className="not-found">
+        <LoadProgress {...jobLoadProgress} label="Loading opportunity details" />
+      </main>
+    );
   }
   if (jobError) {
     return <main className="not-found"><p className="eyebrow-small">UNABLE TO LOAD OPPORTUNITY</p><p role="alert">{jobError}</p><Link className="button button-primary" to="/">Back to jobs</Link></main>;
@@ -692,8 +804,9 @@ function SourcesPage() {
       <h1>Find meaningful work, all in one place.</h1>
       <p className="about-intro">JobBridge brings opportunities together so you can discover roles and apply through the hiring organization's official process.</p>
       <section className="source-directory" aria-labelledby="job-sources-title">
-        <p className="eyebrow-small">APPLICATIONS</p>
-        <h2 id="job-sources-title">Apply directly to the hiring organization</h2>
+        <p className="eyebrow-small">RWANDA OPPORTUNITY SOURCES</p>
+        <h2 id="job-sources-title">ReliefWeb, Impactpool, Devex, and Unstop</h2>
+        <p>JobBridge focuses on jobs located in Rwanda and remote opportunities that explicitly accept applicants from Rwanda. Admins can import CSV files or generate an import-ready CSV from official RSS feeds for the four approved providers.</p>
         <p>Each listing includes an application link when one is available. Review the role details and deadline before applying.</p>
       </section>
       <p className="about-note">JobBridge is an independent opportunity discovery platform. Always confirm role details and deadlines with the hiring organization.</p>
@@ -1132,6 +1245,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [user, setUser] = useState(null);
   const [managedJobs, setManagedJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dashboardProgress, setDashboardProgress] = useState({ progress: null, loaded: 0, total: null });
   const [dashboardError, setDashboardError] = useState("");
   const [form, setForm] = useState(emptyJobForm);
   const [editingSlug, setEditingSlug] = useState("");
@@ -1140,8 +1254,16 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [activeAction, setActiveAction] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [csvImportReport, setCsvImportReport] = useState([]);
   const [managedSearch, setManagedSearch] = useState("");
   const [managedStatus, setManagedStatus] = useState("all");
+  const [csvSourceName, setCsvSourceName] = useState("");
+  const [rssFeedUrls, setRssFeedUrls] = useState({
+    ReliefWeb: "https://reliefweb.int/jobs/rss.xml",
+    Impactpool: "",
+    Devex: "",
+    Unstop: "",
+  });
   const isAdmin = user?.role === "admin";
   const isBusy = Boolean(activeAction);
 
@@ -1167,7 +1289,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         if (!active) return;
         setUser(currentUser);
         if (currentUser.role === "admin" || currentUser.role === "employer") {
-          const jobs = await getManagedJobs();
+          const jobs = await getManagedJobs(setDashboardProgress);
           if (active) setManagedJobs(jobs);
         }
       } catch (error) {
@@ -1277,57 +1399,6 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
   };
 
-  const handleFetchWeWorkRemotelyNow = async () => {
-    if (!beginAction("fetch-wwr")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-
-    try {
-      const result = await fetchWeWorkRemotelyJobsNow();
-      const status = result.results
-        .map((source) => `${source.source}: found ${source.found}, new ${source.new}, failed ${source.failed}`)
-        .join(" | ");
-      setManagedJobs(await getManagedJobs());
-      setNotice(`We Work Remotely import complete. ${status}`);
-      const failures = result.results
-        .filter((source) => source.failed > 0)
-        .map((source) => `${source.source}: ${source.error || `${source.failed} listing(s) failed`}`);
-      if (failures.length) setDashboardError(failures.join(" | "));
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
-  const handleFetchRwandaSourcesNow = async () => {
-    if (!beginAction("rwanda-sources")) return;
-    setDashboardError("");
-    setFormError("");
-    setNotice("");
-
-    try {
-      const result = await fetchRwandaSourcesNow();
-      const status = result.results
-        .map((source) => `${source.source}: found ${source.found}, new ${source.new}, failed ${source.failed}`)
-        .join(" | ");
-      setManagedJobs(await getManagedJobs());
-      setNotice(`Rwanda source import complete. ${status}`);
-      const failures = result.results
-        .filter((source) => source.failed > 0)
-        .map((source) => `${source.source}: ${source.error || `${source.failed} listing(s) failed`}`);
-      const unavailable = result.unavailable
-        .map((source) => `${source.source}: ${source.reason}`);
-      const issues = [...unavailable, ...failures];
-      if (issues.length) setDashboardError(issues.join(" | "));
-    } catch (error) {
-      setDashboardError(error.message);
-    } finally {
-      endAction();
-    }
-  };
-
   const handleImportCsv = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -1335,20 +1406,68 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     setDashboardError("");
     setFormError("");
     setNotice("");
+    setCsvImportReport([]);
 
     try {
-      const result = await importJobsFromCsv(await file.text());
+      const result = await importJobsFromCsv(await file.text(), csvSourceName);
+      setCsvImportReport(result.results);
       setManagedJobs(await getManagedJobs());
-      setNotice(`CSV import complete: ${result.imported} imported, ${result.updated} existing listings updated for review, ${result.failed} failed.`);
-      const failures = result.results
-        .filter((row) => !row.imported && !row.updated)
-        .map((row) => `Row ${row.row}: ${row.error}`);
-      if (failures.length) setDashboardError(failures.join(" | "));
+      const eligibilitySummary = summarizeCsvEligibility(result.results);
+      const eligibilityNotice = eligibilitySummary ? ` ${eligibilitySummary}.` : "";
+      const reviewSummary = summarizeCsvReview(result.results);
+      const reviewNotice = reviewSummary
+        ? ` Draft checks before approval: ${reviewSummary}.`
+        : "";
+      setNotice(`CSV import complete: ${result.imported} Rwanda-matched draft${result.imported === 1 ? "" : "s"} saved, ${result.updated} existing listings updated for review, ${result.skipped} non-Rwanda or unconfirmed rows skipped, ${result.failed} failed.${eligibilityNotice}${reviewNotice}`);
+      const failureSummary = summarizeCsvRowErrors(result.results);
+      if (failureSummary) setDashboardError(failureSummary);
     } catch (error) {
       setDashboardError(error.message);
     } finally {
       endAction();
     }
+  };
+
+  const handleGenerateCsvFromFeeds = async () => {
+    if (!beginAction("generate-rss-csv")) return;
+    setDashboardError("");
+    setNotice("");
+
+    try {
+      const result = await generateRwandaCsvFromFeeds(rssFeedUrls);
+      if (result.exported > 0) {
+        const downloadUrl = URL.createObjectURL(
+          new Blob([result.csv], { type: "text/csv;charset=utf-8" }),
+        );
+        const downloadLink = document.createElement("a");
+        downloadLink.href = downloadUrl;
+        downloadLink.download = "jobbridge-rwanda-rss-jobs.csv";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+      }
+
+      const sourceSummary = result.results
+        .map((source) => `${source.source}: ${source.exported} exported, ${source.skipped} skipped`)
+        .join(" | ");
+      setNotice(result.exported
+        ? `CSV generated with ${result.exported} import-ready Rwanda job${result.exported === 1 ? "" : "s"}. ${sourceSummary}`
+        : "No import-ready Rwanda jobs found. Feeds must include a Rwanda-eligible listing, description, and HTTPS application link.");
+      const feedErrors = result.results
+        .filter((source) => source.error)
+        .map((source) => `${source.source}: ${source.error}`);
+      if (feedErrors.length) setDashboardError(feedErrors.join(" | "));
+    } catch (error) {
+      setDashboardError(error.message);
+    } finally {
+      endAction();
+    }
+  };
+
+  const updateRssFeedUrl = (event) => {
+    const { name, value } = event.target;
+    setRssFeedUrls((current) => ({ ...current, [name]: value }));
   };
 
   const handlePublishAllDrafts = async () => {
@@ -1373,7 +1492,11 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   };
 
   if (loading) {
-    return <main className="dashboard-shell"><p className="api-message" role="status">Loading your dashboard...</p></main>;
+    return (
+      <main className="dashboard-shell">
+        <LoadProgress {...dashboardProgress} label="Loading your dashboard" />
+      </main>
+    );
   }
   if (dashboardError && !user) {
     return (
@@ -1443,28 +1566,106 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               onChange={handleImportCsv}
               disabled={isBusy}
             />
-            <button className="button button-primary dashboard-button" type="button" onClick={handleFetchWeWorkRemotelyNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "fetch-wwr" ? "loader" : "refresh"} className={activeAction === "fetch-wwr" ? "is-spinning" : ""} />
-              {activeAction === "fetch-wwr" ? "Importing We Work Remotely jobs..." : "Import We Work Remotely jobs"}
-            </button>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handleFetchRwandaSourcesNow} disabled={isBusy}>
-              <MenuIcon name={activeAction === "rwanda-sources" ? "loader" : "refresh"} className={activeAction === "rwanda-sources" ? "is-spinning" : ""} />
-              {activeAction === "rwanda-sources" ? "Importing Rwanda jobs..." : "Import Rwanda jobs"}
-            </button>
             <button className="button button-secondary dashboard-button" type="button" onClick={() => csvInputRef.current?.click()} disabled={isBusy}>
               <MenuIcon name={activeAction === "import-csv" ? "loader" : "download"} className={activeAction === "import-csv" ? "is-spinning" : ""} />
               {activeAction === "import-csv" ? "Importing CSV jobs..." : "Import jobs from CSV"}
             </button>
+            <label className="dashboard-ingest-source">
+              Default provider if the CSV has no source column or listing URL
+              <select value={csvSourceName} onChange={(event) => setCsvSourceName(event.target.value)} disabled={isBusy}>
+                <option value="">Detect from CSV</option>
+                {RSS_SOURCE_NAMES.map((sourceName) => <option key={sourceName} value={sourceName}>{sourceName}</option>)}
+              </select>
+            </label>
+            <section className="dashboard-rss-form" aria-labelledby="rss-csv-title">
+              <h2 id="rss-csv-title">Generate CSV from RSS feeds</h2>
+              <p>Enter official HTTPS RSS feed URLs for the provider sites. Only Rwanda-eligible entries with a description and direct application link are exported.</p>
+              {RSS_SOURCE_NAMES.map((sourceName) => (
+                <label key={sourceName}>
+                  {sourceName} RSS feed URL
+                  <input
+                    type="url"
+                    name={sourceName}
+                    value={rssFeedUrls[sourceName]}
+                    onChange={updateRssFeedUrl}
+                    placeholder={`Paste ${sourceName} RSS feed URL`}
+                    autoComplete="url"
+                  />
+                </label>
+              ))}
+              <button
+                className="button button-primary dashboard-button"
+                type="button"
+                onClick={handleGenerateCsvFromFeeds}
+                disabled={isBusy}
+              >
+                <MenuIcon name={activeAction === "generate-rss-csv" ? "loader" : "download"} className={activeAction === "generate-rss-csv" ? "is-spinning" : ""} />
+                {activeAction === "generate-rss-csv" ? "Generating CSV..." : "Generate CSV from feeds"}
+              </button>
+            </section>
             <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={isBusy}>
               <MenuIcon name={activeAction === "publish" ? "loader" : "send"} className={activeAction === "publish" ? "is-spinning" : ""} />
               {activeAction === "publish" ? "Publishing approved jobs..." : "Publish all approved jobs"}
             </button>
-            <p className="dashboard-ingest-help">CSV columns: title, company or organization, location, application_url; description is optional (use “description” or “Job Description”). Imports are saved as drafts; up to 100 jobs per file.</p>
+            <p className="dashboard-ingest-help">CSV rows are checked individually for Rwanda evidence. Supported provider URLs (including Impactpool scraper start URLs) can identify the source automatically; otherwise choose a provider above. Accepted rows are saved as drafts, and missing direct listing or application links are flagged for review before approval. Up to 100 rows per CSV.</p>
+            <a
+              className="text-link dashboard-ingest-help"
+              href={`data:text/csv;charset=utf-8,${encodeURIComponent("\uFEFFtitle,organization,location,application_url,source_url,source,country code,description\r\n")}`}
+              download="jobbridge-rwanda-jobs-template.csv"
+            >
+              Download CSV template
+            </a>
           </div>
         )}
       </div>
       {dashboardError && <p className="dashboard-message dashboard-message-error" role="alert"><MenuIcon name="alert-circle" className="message-icon" />{dashboardError}</p>}
       {notice && <p className="dashboard-message" role="status"><MenuIcon name="check-circle" className="message-icon" />{notice}</p>}
+      {isAdmin && csvImportReport.length > 0 && (
+        <section className="csv-import-report" aria-labelledby="csv-import-report-title">
+          <div className="csv-import-report-heading">
+            <div>
+              <p className="eyebrow-small">AUTOMATED ROW CHECK</p>
+              <h2 id="csv-import-report-title">CSV import review</h2>
+            </div>
+            <span>{csvImportReport.length} row{csvImportReport.length === 1 ? "" : "s"} checked</span>
+          </div>
+          <ol className="csv-import-report-list">
+            {csvImportReport.map((row) => {
+              const status = row.imported
+                ? row.reviewRequired ? "review" : "draft"
+                : row.updated ? "updated" : row.skipped ? "skipped" : "failed";
+              const statusLabel = {
+                review: "Draft Â· needs review",
+                draft: "Draft saved",
+                updated: "Existing listing updated",
+                skipped: "Skipped",
+                failed: "Needs attention",
+              }[status];
+              const details = [
+                row.eligibilityReason,
+                ...(row.reviewReasons || []),
+                row.reason,
+                row.error,
+              ].filter(Boolean);
+
+              return (
+                <li className={`csv-import-report-row csv-import-report-${status}`} key={row.row}>
+                  <div className="csv-import-report-main">
+                    <span className="csv-import-report-row-number">Row {row.row}</span>
+                    <strong>{row.title || `CSV row ${row.row}`}</strong>
+                    <span className="csv-import-report-status">{statusLabel}</span>
+                  </div>
+                  {details.length > 0 && (
+                    <ul className="csv-import-report-details">
+                      {details.map((detail, index) => <li key={`${row.row}-${index}`}>{detail}</li>)}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
 
       {isAdmin && (
         <section className="dashboard-stats" aria-label="Job listing overview">
@@ -1598,6 +1799,7 @@ export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [jobs, setJobs] = useState([]);
   const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsProgress, setJobsProgress] = useState({ progress: 0, loaded: 0, total: null });
   const [jobsError, setJobsError] = useState("");
   const [commandOpen, setCommandOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -1670,7 +1872,10 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    getJobs()
+    let completionTimeout;
+    getJobs((progress) => {
+      if (active) setJobsProgress(progress);
+    })
       .then((result) => {
         if (active) setJobs(result);
       })
@@ -1678,10 +1883,15 @@ export default function App() {
         if (active) setJobsError(error.message);
       })
       .finally(() => {
-        if (active) setJobsLoading(false);
+        if (active) {
+          completionTimeout = window.setTimeout(() => {
+            if (active) setJobsLoading(false);
+          }, 240);
+        }
       });
     return () => {
       active = false;
+      window.clearTimeout(completionTimeout);
     };
   }, []);
 
@@ -1703,6 +1913,7 @@ export default function App() {
           isLoggedIn={isLoggedIn}
           onOpenCommand={() => setCommandOpen(true)}
         />
+        {jobsLoading && <LoadProgress {...jobsProgress} label="Loading opportunities" />}
         <Routes>
           <Route path="/" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
           <Route path="/jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />

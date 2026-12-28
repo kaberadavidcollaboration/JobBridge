@@ -518,8 +518,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   stroke-width: 1.35;
   stroke-opacity: .72;
   vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  pointer-events: all;
   transition: fill-opacity .18s ease, filter .18s ease, transform .18s ease;
 }
+.rwanda-map-province:focus-visible { stroke: #ffe3a3; stroke-width: 2.5; }
 .rwanda-map-province:nth-child(2) { fill: #0d438e; }
 .rwanda-map-province:nth-child(3) { fill: #1468c9; }
 .rwanda-map-province:nth-child(4) { fill: #0c55bd; }

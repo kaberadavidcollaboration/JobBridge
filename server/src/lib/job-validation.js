@@ -76,7 +76,11 @@ function isHttpsUrl(value) {
   }
 }
 
-export function validateJobPayload(input, { partial = false, allowSlug = true } = {}) {
+export function validateJobPayload(input, {
+  partial = false,
+  allowSlug = true,
+  allowMissingApplyUrl = false,
+} = {}) {
   const errors = [];
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     return { data: null, errors: ["Request body must be an object."] };
@@ -97,7 +101,10 @@ export function validateJobPayload(input, { partial = false, allowSlug = true } 
   for (const field of fields) {
     const value = input[field];
     if (value === undefined) {
-      if (!partial && requiredFields.includes(field)) errors.push(`${field} is required.`);
+      const applyUrlMayBeMissing = field === "official_apply_url" && allowMissingApplyUrl;
+      if (!partial && requiredFields.includes(field) && !applyUrlMayBeMissing) {
+        errors.push(`${field} is required.`);
+      }
       continue;
     }
     if (value === null && ["external_id", "dedup_hash"].includes(field)) {
@@ -126,10 +133,17 @@ export function validateJobPayload(input, { partial = false, allowSlug = true } 
   for (const field of ["official_apply_url", "source_url"]) {
     const value = input[field];
     if (value === undefined) {
-      if (!partial && field === "official_apply_url") errors.push("official_apply_url is required.");
+      if (!partial && field === "official_apply_url" && !allowMissingApplyUrl) {
+        errors.push("official_apply_url is required.");
+      } else if (field === "official_apply_url" && allowMissingApplyUrl) {
+        data[field] = null;
+      }
       continue;
     }
-    if (value === null && field === "source_url") {
+    if (
+      value === null &&
+      (field === "source_url" || (field === "official_apply_url" && allowMissingApplyUrl))
+    ) {
       data[field] = null;
     } else if (typeof value !== "string" || !isHttpsUrl(value)) {
       errors.push(`${field} must be a valid HTTPS URL.`);
