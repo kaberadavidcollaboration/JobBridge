@@ -36,7 +36,7 @@ function createProvince(feature) {
   return { geometry, borderGeometry };
 }
 
-function Province({ feature, index, geometry: provinceGeometry, active, onActivate }) {
+function Province({ feature, index, geometry: provinceGeometry, active, onActivate, onSelectProvince }) {
   const meshRef = useRef(null);
 
   useFrame((_, delta) => {
@@ -57,7 +57,7 @@ function Province({ feature, index, geometry: provinceGeometry, active, onActiva
       }}
       onClick={(event) => {
         event.stopPropagation();
-        onActivate(feature.properties.name);
+        onSelectProvince(feature.properties.name);
       }}
     >
       <mesh ref={meshRef} geometry={provinceGeometry.geometry} position={[0, 0, .04]}>
@@ -235,7 +235,7 @@ function AmbientParticles() {
   );
 }
 
-function SceneContent({ activeProvince, onProvinceChange, zoom, scrollZoom }) {
+function SceneContent({ activeProvince, onProvinceChange, onSelectProvince, zoom, scrollZoom }) {
   const sceneRef = useRef(null);
   const drag = useRef({ active: false, lastX: 0, lastY: 0, x: 0, y: 0 });
   const { camera, pointer, size } = useThree();
@@ -301,6 +301,7 @@ function SceneContent({ activeProvince, onProvinceChange, zoom, scrollZoom }) {
             geometry={geometries[index]}
             active={activeProvince === feature.properties.name}
             onActivate={onProvinceChange}
+            onSelectProvince={onSelectProvince}
           />
         ))}
         <KigaliMarker />
@@ -313,6 +314,7 @@ function SceneContent({ activeProvince, onProvinceChange, zoom, scrollZoom }) {
 export default function RwandaHeroCanvas({
   activeProvince,
   onProvinceChange,
+  onSelectProvince,
   visible,
   zoom,
   scrollZoom,
@@ -329,6 +331,7 @@ export default function RwandaHeroCanvas({
         <SceneContent
           activeProvince={activeProvince}
           onProvinceChange={onProvinceChange}
+          onSelectProvince={onSelectProvince}
           zoom={zoom}
           scrollZoom={scrollZoom}
         />

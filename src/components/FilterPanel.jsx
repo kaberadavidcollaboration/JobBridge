@@ -7,6 +7,7 @@ import MenuIcon from "./MenuIcon.jsx";
 
 export default function FilterPanel({
   onClose,
+  onClearFilters,
   locationFilter, setLocationFilter,
   countryFilter, setCountryFilter,
   organizationFilter, setOrganizationFilter,
@@ -38,6 +39,10 @@ export default function FilterPanel({
   if (skillsFilter.trim()) activeFilters.push(`Skills: ${skillsFilter}`);
 
   const resetFilters = () => {
+    if (onClearFilters) {
+      onClearFilters();
+      return;
+    }
     setLocationFilter("All locations");
     setCountryFilter(null);
     setOrganizationFilter("");

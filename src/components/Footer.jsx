@@ -15,7 +15,7 @@ export default function Footer() {
           <Link to="/saved">Saved jobs</Link>
           <Link to="/sources">About JobBridge</Link>
         </nav>
-        <span className="footer-copyright">(c) {new Date().getFullYear()} JobBridge</span>
+        <span className="footer-copyright"> ©{new Date().getFullYear()} JobBridge</span>
       </div>
     </footer>
   );

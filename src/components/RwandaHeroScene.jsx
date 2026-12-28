@@ -36,7 +36,7 @@ function isLowPoweredDevice() {
     || (typeof processors === "number" && processors <= 2);
 }
 
-function ProvinceMap({ activeProvince, onActivate }) {
+function ProvinceMap({ activeProvince, onActivate, onSelectProvince }) {
   const paths = useMemo(() => provinces.features.map((feature) => ({
     name: feature.properties.name,
     d: featurePath(feature),
@@ -47,8 +47,8 @@ function ProvinceMap({ activeProvince, onActivate }) {
     <svg
       className="rwanda-hero-map"
       viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
-      role="img"
-      aria-label="Map of Rwanda and its five provinces, with Kigali marked by a gold star and a Kigali skyline."
+      role="group"
+      aria-label="Choose a Rwanda province to filter job opportunities."
     >
       <defs>
         <pattern id="rwanda-map-grid" width="22" height="22" patternUnits="userSpaceOnUse">
@@ -78,6 +78,16 @@ function ProvinceMap({ activeProvince, onActivate }) {
             style={{ "--province-index": index }}
             onPointerEnter={() => onActivate(name)}
             onPointerLeave={() => onActivate(null)}
+            onClick={() => onSelectProvince(name)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelectProvince(name);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label={`Find jobs in ${name}`}
           />
         ))}
         <path
@@ -142,7 +152,7 @@ class SceneErrorBoundary extends Component {
   }
 }
 
-export default function RwandaHeroScene() {
+export default function RwandaHeroScene({ onSelectPlace = () => {} }) {
   const rootRef = useRef(null);
   const [activeProvince, setActiveProvince] = useState(null);
   const [inView, setInView] = useState(false);
@@ -213,12 +223,17 @@ export default function RwandaHeroScene() {
       aria-label="Interactive decorative map of Rwanda"
     >
       <div className="rwanda-hero-art" style={{ "--hero-scene-zoom": zoom }}>
-        <ProvinceMap activeProvince={activeProvince} onActivate={setActiveProvince} />
+        <ProvinceMap
+          activeProvince={activeProvince}
+          onActivate={setActiveProvince}
+          onSelectProvince={onSelectPlace}
+        />
         {inView && motionAllowed && CanvasScene && (
           <SceneErrorBoundary>
             <CanvasScene
               activeProvince={activeProvince}
               onProvinceChange={setActiveProvince}
+              onSelectProvince={onSelectPlace}
               visible={inView}
               zoom={zoom}
               scrollZoom={scrollZoom}
@@ -241,7 +256,8 @@ export default function RwandaHeroScene() {
               onBlur={() => setActiveProvince(null)}
               onMouseEnter={() => setActiveProvince(name)}
               onMouseLeave={() => setActiveProvince(null)}
-              onClick={() => setActiveProvince((current) => current === name ? null : name)}
+              onClick={() => onSelectPlace(name)}
+              aria-label={`Find jobs in ${name}`}
             >
               {name.replace(" Province", "").replace("City of ", "")}
             </button>

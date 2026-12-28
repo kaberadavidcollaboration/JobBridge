@@ -35,6 +35,51 @@ test("RSS adapter returns the common job shape and removes HTML", async () => {
   assert.equal(jobs[0].company, "Acme");
 });
 
+test("RSS adapter identifies itself with RSS Accept headers", async () => {
+  let fetchOptions;
+  const jobs = await rssAdapter({
+    url: "https://feed.example/jobs.xml",
+    source: { name: "Example source" },
+    signal: new AbortController().signal,
+    fetchImpl: async (_url, options) => {
+      fetchOptions = options;
+      return new Response(rss);
+    },
+    parserImpl: {
+      async parseString() {
+        return { items: [] };
+      },
+    },
+  });
+
+  assert.equal(
+    fetchOptions.headers.Accept,
+    "application/rss+xml, application/atom+xml, application/xml, text/xml",
+  );
+  assert.equal(fetchOptions.headers["User-Agent"], "JobBridgePublicFeedImporter/1.0");
+  assert.deepEqual(jobs, []);
+});
+
+test("RSS adapter reports provider bot-block errors without retrying", async () => {
+  let fetchCount = 0;
+  await assert.rejects(
+    rssAdapter({
+      url: "https://feed.example/jobs.xml",
+      source: { name: "Example source" },
+      signal: new AbortController().signal,
+      fetchImpl: async () => {
+        fetchCount += 1;
+        return new Response(
+          JSON.stringify({ error: "Blocked due to bot activity." }),
+          { status: 406, headers: { "Content-Type": "application/json" } },
+        );
+      },
+    }),
+    /HTTP 406: Blocked due to bot activity/,
+  );
+  assert.equal(fetchCount, 1);
+});
+
 test("ReliefWeb public RSS keeps Rwanda-based and explicitly eligible jobs", async () => {
   const jobs = await reliefWebRssAdapter({
     url: "https://reliefweb.int/jobs/rss.xml",
@@ -75,22 +120,19 @@ test("ReliefWeb public RSS keeps Rwanda-based and explicitly eligible jobs", asy
   assert.equal(jobs[1].countryCode, undefined);
 });
 
-test("the source registry enables ReliefWeb RSS and leaves unconfigured providers disabled", () => {
+test("the source registry keeps all four approved sources paused for CSV-only imports", () => {
   assert.deepEqual(
     sources.map((source) => source.name),
     ["ReliefWeb", "Devex", "Impactpool", "Unstop"],
   );
-  assert.deepEqual(
-    sources.filter((source) => source.enabled).map((source) => source.name),
-    ["ReliefWeb"],
-  );
-  assert.equal(sources[0].adapter, reliefWebRssAdapter);
-  assert.equal(sources[0].url, "https://reliefweb.int/jobs/rss.xml");
+  assert.equal(sources.filter((source) => source.enabled).length, 0);
 
-  for (const source of sources.slice(1)) {
+  for (const source of sources) {
     assert.equal(source.enabled, false);
     assert.ok(source.reason);
   }
+
+  assert.equal(sources[0].url, "https://reliefweb.int/jobs/rss.xml");
 });
 
 test("the source registry excludes the non-Rwanda We Work Remotely feed", () => {

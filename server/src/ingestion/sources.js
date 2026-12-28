@@ -1,6 +1,4 @@
 
-import { reliefWebRssAdapter } from "./adapters/reliefweb-rss.js";
-
 function unavailableAdapter(sourceName) {
   return async () => {
     throw new Error(
@@ -12,29 +10,30 @@ function unavailableAdapter(sourceName) {
 export const sources = [
   {
     name: "ReliefWeb",
-    adapter: reliefWebRssAdapter,
+    adapter: unavailableAdapter("ReliefWeb"),
     url: "https://reliefweb.int/jobs/rss.xml",
-    enabled: true,
+    enabled: false,
+    reason: "Automatic syncing is paused; use the approved CSV import flow for now.",
   },
   {
     name: "Devex",
     adapter: unavailableAdapter("Devex"),
     url: "",
     enabled: false,
-    reason: "No authorized API or feed endpoint is configured; page scraping is not enabled.",
+    reason: "Automatic syncing is paused; use the approved CSV import flow for now.",
   },
   {
     name: "Impactpool",
     adapter: unavailableAdapter("Impactpool"),
     url: "",
     enabled: false,
-    reason: "No authorized API or feed endpoint is configured; page scraping is not enabled.",
+    reason: "Automatic syncing is paused; use the approved CSV import flow for now.",
   },
   {
     name: "Unstop",
     adapter: unavailableAdapter("Unstop"),
     url: "",
     enabled: false,
-    reason: "No authorized API or feed endpoint is configured; page scraping is not enabled.",
+    reason: "Automatic syncing is paused; use the approved CSV import flow for now.",
   },
 ];
