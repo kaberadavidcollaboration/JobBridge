@@ -64,30 +64,38 @@ function parseResponseText(responseText, status, retriedWithRefreshedToken = fal
 
 async function readResponseText(response, onProgress) {
   const contentLength = Number(response.headers.get("content-length"));
-  const reader = response.body?.getReader?.();
-  if (!reader || !Number.isFinite(contentLength) || contentLength <= 0) {
+  if (
+    !Number.isFinite(contentLength)
+    || contentLength <= 0
+    || typeof response.body?.getReader !== "function"
+  ) {
     const text = await response.text();
     onProgress?.({ progress: 100, loaded: contentLength || null, total: contentLength || null });
     return text;
   }
 
+  const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let text = "";
   let loaded = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    loaded += value.byteLength;
-    text += decoder.decode(value, { stream: true });
-    onProgress?.({
-      progress: Math.min(99, Math.floor((loaded / contentLength) * 100)),
-      loaded,
-      total: contentLength,
-    });
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      loaded += value.byteLength;
+      text += decoder.decode(value, { stream: true });
+      onProgress?.({
+        progress: Math.min(99, Math.floor((loaded / contentLength) * 100)),
+        loaded,
+        total: contentLength,
+      });
+    }
+    text += decoder.decode();
+    onProgress?.({ progress: 100, loaded, total: contentLength });
+    return text;
+  } finally {
+    reader.releaseLock();
   }
-  text += decoder.decode();
-  onProgress?.({ progress: 100, loaded, total: contentLength });
-  return text;
 }
 
 async function request(path, { method = "GET", body, onProgress } = {}) {
