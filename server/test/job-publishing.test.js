@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   approveJob,
   backfillMissingDescription,
+  publishDraftJob,
   publishAllDraftJobs,
 } from "../src/lib/job-publishing.js";
 
@@ -177,4 +178,35 @@ test("publishes only approved, verified, unchanged Rwanda-eligible drafts", asyn
   assert.match(query, /approval_content_hash/);
   assert.match(query, /official_apply_url/);
   assert.match(query, /deadline_at IS NULL OR deadline_at >= NOW\(\)/);
+});
+
+test("publishes one approved Rwanda-eligible draft using the same safeguards", async () => {
+  let capturedSql;
+  let capturedValues;
+
+  const job = await publishDraftJob("rwanda-developer", {
+    query: async (sql, values) => {
+      capturedSql = sql;
+      capturedValues = values;
+      return { rows: [{ id: "job-1", slug: "rwanda-developer", status: "active" }] };
+    },
+  });
+
+  assert.equal(job.status, "active");
+  assert.deepEqual(capturedValues, ["rwanda-developer"]);
+  assert.match(capturedSql, /status = 'draft'/);
+  assert.match(capturedSql, /review_status = 'approved'/);
+  assert.match(capturedSql, /eligibility_status IN/);
+  assert.match(capturedSql, /approval_content_hash/);
+  assert.match(capturedSql, /official_apply_url/);
+  assert.match(capturedSql, /deadline_at IS NULL OR deadline_at >= NOW\(\)/);
+});
+
+test("does not publish an ineligible or unapproved draft", async () => {
+  await assert.rejects(
+    publishDraftJob("unapproved-job", {
+      query: async () => ({ rows: [] }),
+    }),
+    /does not meet the publication requirements/i,
+  );
 });

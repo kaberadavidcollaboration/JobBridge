@@ -108,3 +108,28 @@ export async function publishAllDraftJobs(dbPool = pool) {
 
   return rows.length;
 }
+
+export async function publishDraftJob(slug, dbPool = pool) {
+  const { rows } = await dbPool.query(
+    `UPDATE public.jobs
+     SET status = 'active',
+         updated_at = NOW()
+     WHERE slug = $1
+       AND status = 'draft'
+       AND review_status = 'approved'
+       AND eligibility_status IN ('rwanda_based', 'rwanda_eligible')
+       AND approval_content_hash = ${contentHashSql}
+       AND official_apply_url ~* '^https://[^[:space:]]+$'
+       AND (deadline_at IS NULL OR deadline_at >= NOW())
+     RETURNING id, slug, status`,
+    [slug],
+  );
+
+  if (!rows.length) {
+    throw new Error(
+      "Job not found or it does not meet the publication requirements.",
+    );
+  }
+
+  return rows[0];
+}

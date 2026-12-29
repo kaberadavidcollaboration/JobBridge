@@ -162,11 +162,56 @@ export async function getJobs(onProgress) {
 }
 
 export async function getManagedJobs(onProgress) {
-  const payload = await request("/jobs/manage", { onProgress });
-  if (!Array.isArray(payload?.jobs)) {
-    throw new Error("API response did not contain managed jobs.");
+  const jobs = [];
+  const limit = 100;
+  let total = null;
+  onProgress?.({ progress: 0, loaded: 0, total });
+
+  for (let offset = 0; ; offset += limit) {
+    const payload = await request(`/jobs/manage?limit=${limit}&offset=${offset}`);
+    if (!Array.isArray(payload?.jobs)) {
+      throw new Error("API response did not contain managed jobs.");
+    }
+
+    if (Number.isInteger(payload.pagination?.total) && payload.pagination.total >= 0) {
+      if (total !== null && payload.pagination.total !== total) {
+        throw new Error("The managed listing count changed while loading. Retry to get a complete list.");
+      }
+      total = payload.pagination.total;
+    } else if (payload.jobs.length === limit) {
+      throw new Error("The API does not provide complete managed-job pagination.");
+    }
+
+    jobs.push(...payload.jobs);
+    onProgress?.({
+      progress: total === null
+        ? null
+        : total === 0
+          ? 100
+          : Math.min(99, Math.floor((jobs.length / total) * 100)),
+      loaded: jobs.length,
+      total,
+    });
+
+    if (total !== null && payload.jobs.length === 0 && jobs.length < total) {
+      throw new Error("The managed listings could not be fully loaded. Retry to get a complete list.");
+    }
+    if (total !== null ? jobs.length >= total : payload.jobs.length < limit) break;
   }
-  return payload.jobs;
+
+  onProgress?.({ progress: 100, loaded: jobs.length, total: total ?? jobs.length });
+  return jobs;
+}
+
+export async function approveManagedJob(slug, eligibilityStatus, evidence) {
+  return request(`/jobs/${encodeURIComponent(slug)}/approve`, {
+    method: "POST",
+    body: { eligibility_status: eligibilityStatus, evidence },
+  });
+}
+
+export async function publishManagedJob(slug) {
+  return request(`/jobs/${encodeURIComponent(slug)}/publish`, { method: "POST" });
 }
 
 export async function importJobsFromCsv(csv, sourceName = "", onProgress) {
