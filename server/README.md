@@ -8,6 +8,7 @@ The API is an Express service backed by Supabase PostgreSQL. Supabase Auth issue
 2. Copy the repository-root `.env.example` to `.env`. Set the frontend's `VITE_API_BASE_URL` to the backend origin and set the Supabase URL and publishable key. Vite variables are included in browser code; only the Supabase publishable key belongs here.
 3. Copy this directory's `.env.example` to `server/.env`. Set `DATABASE_URL`, the Supabase URL, publishable key, and service-role key. The service-role key is server-only; never put it in the frontend or commit either `.env` file.
 4. In the Supabase dashboard, use the project's connection details for the server-only `DATABASE_URL`. The API and migration scripts verify PostgreSQL TLS using the bundled `supabase-ca.crt`; keep this public CA certificate available to local runs and deployments.
+   On Windows, the API uses an enabled static user proxy for PostgreSQL through HTTP CONNECT. On other systems, set `DATABASE_PROXY` to an HTTP proxy URL when direct PostgreSQL traffic is blocked; that proxy must allow CONNECT to the database host and port. PostgreSQL TLS certificate verification remains enabled.
 5. Apply the schema with `npm run api:migrate` from the repository root.
 6. Start the API with `npm run api:dev`. The health endpoint is `http://localhost:3001/api/health`.
 7. In Supabase Auth, create or invite an administrator account. After its profile is created, assign its role in the SQL editor:

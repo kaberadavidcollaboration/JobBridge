@@ -77,7 +77,11 @@ export default function JobCard({ job }) {
           <MenuIcon name="heart" />
         </button>
       </div>
-      {saveError && <p className="save-error" role="alert">{saveError}</p>}
+      {saveError && (
+        <p className="save-error" role="alert">
+          {saveError} <button className="text-link" type="button" onClick={toggleSaved}>Retry</button>
+        </p>
+      )}
       <div className="job-meta">
         <span><MenuIcon name="map-pin" /> {job.location || "Location not listed"}</span>
         <span><MenuIcon name="briefcase" /> {job.contract_type || "Type not listed"}</span>

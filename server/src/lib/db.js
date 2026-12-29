@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { createPostgresProxyStreamFactory, getDatabaseProxyUrl } from "./postgres-proxy.js";
 
 const { Pool } = pg;
 const supabaseCa = readFileSync(new URL("../../supabase-ca.crt", import.meta.url), "utf8");
+const databaseProxyUrl = getDatabaseProxyUrl();
+
+if (databaseProxyUrl) {
+  console.info("PostgreSQL connections will use the configured HTTP proxy tunnel.");
+}
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -11,6 +17,7 @@ export const pool = new Pool({
   idleTimeoutMillis: 60_000,
   connectionTimeoutMillis: 10_000,
   options: "-c statement_timeout=15000",
+  ...(databaseProxyUrl ? { stream: createPostgresProxyStreamFactory(databaseProxyUrl) } : {}),
 });
 
 pool.on("error", (error) => {

@@ -2,25 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import RwandaMap from "./RwandaMap.jsx";
 import MenuIcon from "./MenuIcon.jsx";
+import { BridgeMark } from "./LoadProgress.jsx";
 import { getOrganizationName } from "../lib/job-utils.js";
 
-export default function MapPage({ jobs = [], loading = false, jobsError = "" }) {
+export default function MapPage({ jobs = [], loading = false, jobsError = "", onRetryJobs }) {
   const [highlightedJobId, setHighlightedJobId] = useState(null);
-
-  if (loading) {
-    return (
-      <main className="map-shell">
-        <div className="map-header">
-          <MenuIcon name="map-pin" className="map-header-icon" />
-          <div>
-            <p className="eyebrow-small">JOBS IN RWANDA</p>
-            <h1>Rwanda Job Map</h1>
-          </div>
-        </div>
-        <p className="api-message" role="status">Loading map and opportunities...</p>
-      </main>
-    );
-  }
 
   if (jobsError) {
     return (
@@ -32,7 +18,10 @@ export default function MapPage({ jobs = [], loading = false, jobsError = "" }) 
             <h1>Rwanda Job Map</h1>
           </div>
         </div>
-        <p className="api-message" role="alert">Could not load opportunities: {jobsError}</p>
+        <div className="api-message" role="alert">
+          <p>Could not load opportunities: {jobsError}</p>
+          {onRetryJobs && <button className="button button-secondary" type="button" onClick={onRetryJobs}>Retry</button>}
+        </div>
       </main>
     );
   }
@@ -64,7 +53,9 @@ export default function MapPage({ jobs = [], loading = false, jobsError = "" }) 
             <p>{rwandaJobs.length} open position{rwandaJobs.length !== 1 ? "s" : ""}</p>
           </div>
           <div className="map-job-list-items">
-            {rwandaJobs.length ? (
+            {loading ? (
+              <p className="api-message" role="status"><BridgeMark className="bridge-mark-inline" /> Fetching jobs</p>
+            ) : rwandaJobs.length ? (
               rwandaJobs.map((job) => (
                 <button
                   key={job.id}
