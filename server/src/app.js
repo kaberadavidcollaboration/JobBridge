@@ -6,10 +6,17 @@ import { pool } from "./lib/db.js";
 import { authenticate } from "./middleware/auth.js";
 import jobsRouter from "./routes/jobs.js";
 
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+const configuredOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+const vercelOrigins = [
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  process.env.VERCEL_URL,
+]
+  .filter(Boolean)
+  .map((origin) => origin.startsWith("http") ? origin : `https://${origin}`);
+const allowedOrigins = [...new Set([...configuredOrigins, ...vercelOrigins])];
 
 const app = express();
 app.disable("x-powered-by");

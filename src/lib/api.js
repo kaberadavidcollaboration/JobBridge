@@ -1,6 +1,7 @@
 ﻿import { supabase } from "./supabase.js";
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const configuredApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const apiBaseUrl = import.meta.env.PROD ? "" : configuredApiBaseUrl;
 
 async function sendRequest(path, method, body, accessToken) {
   return fetch(`${apiBaseUrl}/api${path}`, {

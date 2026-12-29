@@ -26,21 +26,13 @@ The existing `npm run api:migrate` command applies only `001_initial_schema.sql`
 Set `CLIENT_ORIGIN` to the frontend origin. The Vite development server proxies `/api` to port 3001 when `VITE_API_BASE_URL` is empty; for a separate backend origin, set that public URL in the frontend environment and allow the frontend origin in `CLIENT_ORIGIN`.
 Restart the Vite process after changing frontend environment variables; Vite substitutes them during build/startup.
 
-## Production deployment (Vercel frontend + Render API)
+## Production deployment (Vercel frontend and API)
 
-The repository's Vercel configuration builds only the frontend. `render.yaml` defines a separate Docker-based Render API service. The Docker context excludes local environment files. Render prompts for `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`; enter them in Render's environment settings and never commit them. The Blueprint sets `CLIENT_ORIGIN` to the production Vercel origin `https://job-bridge-eight.vercel.app`.
+The Vercel project builds the frontend and serves the Express API through `api/[...path].js`. Its install command installs the root frontend dependencies and the server dependencies; production frontend requests use same-origin `/api` routes, so `VITE_API_BASE_URL` is ignored in production.
 
-Before deploying the new API version, apply migration 006 to the production Supabase database. In the SQL editor, review and run only:
+In Vercel **Project Settings → Environment Variables**, configure `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `CLIENT_ORIGIN` for Production (and Preview if previews need the API). `CLIENT_ORIGIN` should be the exact frontend origin, such as `https://job-bridge-eight.vercel.app`. Keep database credentials and Supabase service-role keys as server-only variables; do not prefix them with `VITE_` or commit them. Vercel deployment does not run database migrations or modify job records. Keep the existing production schema and use a database connection URL reachable from Vercel.
 
-```sql
-ALTER TABLE public.jobs
-  ADD COLUMN IF NOT EXISTS description TEXT,
-  ADD COLUMN IF NOT EXISTS image_url TEXT;
-```
-
-This adds only the two nullable fields to `public.jobs`. Alternatively, after verifying the server `.env` points to the intended production database, run `npm run api:migrate:job-content` from the repository root. Do not deploy the code before the migration succeeds; the API selects these columns on every jobs request.
-
-Then connect the repository to Render using the root `render.yaml` Blueprint and enter the requested database and Supabase values. The existing `https://jobridge-1.onrender.com` address is currently serving a static placeholder page, not this API; its `/api/health` route returns 404. Do not use that address as `VITE_API_BASE_URL`. Once Render creates and starts the `jobbridge-api` web service, copy that service's actual HTTPS `onrender.com` URL from its dashboard. Set the Vercel production environment variable `VITE_API_BASE_URL` to that API origin (no trailing slash), then redeploy the Vercel frontend. The Blueprint already sets CORS to allow the production Vercel origin. If you use a different frontend domain, update Render's `CLIENT_ORIGIN` to that exact origin and redeploy the API. Add the production frontend URL to Supabase Auth's allowed site and redirect URLs. Verify the API URL plus `/api/health`, sign in as an admin, fetch jobs, edit a listing, and publish drafts from the deployed site. The API requires a reachable Supabase PostgreSQL database at startup; health checks intentionally fail if it cannot connect.
+After deploying, verify `https://<your-vercel-domain>/api/health` and `https://<your-vercel-domain>/api/jobs?limit=100&offset=0`. The health route checks the database connection. Add the production frontend URL to Supabase Auth's allowed site and redirect URLs. `render.yaml` remains as a separate optional Render service definition; it is not used by the Vercel API function.
 
 ## Social sign-in providers
 
