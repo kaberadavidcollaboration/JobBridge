@@ -225,7 +225,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
   const [experienceFilter, setExperienceFilter] = useState("any");
   const [skillsFilter, setSkillsFilter] = useState("");
   const [sort, setSort] = useState("newest");
-  const [filtersOpen, setFiltersOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 761px)").matches);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [heroSearch, setHeroSearch] = useState(query);
   const [heroLocation, setHeroLocation] = useState("");
   const [debouncedHeroSearch, setDebouncedHeroSearch] = useState(query);

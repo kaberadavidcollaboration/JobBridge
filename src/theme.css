@@ -201,6 +201,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .trust-grid article { border-radius: 14px; }
 
 .board-layout { grid-template-columns: 258px minmax(0, 1fr); gap: 32px; padding-top: 34px; }
+.board-layout.board-layout-filter-hidden { grid-template-columns: minmax(0, 1fr); }
 .filter-panel { position: sticky; top: 96px; max-height: calc(100vh - 116px); overflow: auto; border-color: var(--border); border-radius: 15px; background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: var(--card-shadow); }
 .filter-panel select, .filter-panel input { border-radius: 9px; background-color: var(--surface-muted); color: var(--body); border-color: var(--border); }
 .filter-panel select, .filter-panel input { min-height: 42px; }
