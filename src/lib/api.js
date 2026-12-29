@@ -14,6 +14,54 @@ async function sendRequest(path, method, body, accessToken) {
   });
 }
 
+function sendUploadRequest(path, body, accessToken, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${apiBaseUrl}/api${path}`);
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.setRequestHeader("Content-Type", "application/json");
+    if (accessToken) xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+    xhr.upload.addEventListener("progress", (event) => {
+      onProgress?.({
+        progress: event.lengthComputable ? Math.floor((event.loaded / event.total) * 100) : null,
+        loaded: event.loaded,
+        total: event.lengthComputable ? event.total : null,
+      });
+    });
+    xhr.addEventListener("load", () => resolve({
+      status: xhr.status,
+      ok: xhr.status >= 200 && xhr.status < 300,
+      text: xhr.responseText,
+    }));
+    xhr.addEventListener("error", () => reject(new Error("Network error while uploading the CSV.")));
+    xhr.addEventListener("abort", () => reject(new Error("CSV upload was cancelled.")));
+    xhr.send(JSON.stringify(body));
+  });
+}
+
+function parseResponseText(responseText, status, retriedWithRefreshedToken = false) {
+  let payload;
+  try {
+    payload = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    throw new Error(`API returned an invalid response (HTTP ${status}).`);
+  }
+
+  if (status < 200 || status >= 300) {
+    const details = Array.isArray(payload?.details) ? payload.details.join(" ") : payload?.detail;
+    const message = [payload?.error || payload?.message, details]
+      .filter((part) => typeof part === "string" && part.trim())
+      .join(" ");
+    if (status === 401 && retriedWithRefreshedToken) {
+      throw new Error(
+        `The API rejected your refreshed session. Sign out and sign in again. ${message}`,
+      );
+    }
+    throw new Error(message || `API request failed (HTTP ${status}).`);
+  }
+  return payload;
+}
+
 async function readResponseText(response, onProgress) {
   const contentLength = Number(response.headers.get("content-length"));
   const reader = response.body?.getReader?.();
@@ -70,27 +118,7 @@ async function request(path, { method = "GET", body, onProgress } = {}) {
   }
 
   const responseText = await readResponseText(response, method === "GET" ? onProgress : undefined);
-  let payload;
-
-  try {
-    payload = responseText ? JSON.parse(responseText) : null;
-  } catch {
-    throw new Error(`API returned an invalid response (HTTP ${response.status}).`);
-  }
-
-  if (!response.ok) {
-    const details = Array.isArray(payload?.details) ? payload.details.join(" ") : payload?.detail;
-    const message = [payload?.error || payload?.message, details]
-      .filter((part) => typeof part === "string" && part.trim())
-      .join(" ");
-    if (response.status === 401 && retriedWithRefreshedToken) {
-      throw new Error(
-        `The API rejected your refreshed session. Sign out and sign in again. ${message}`,
-      );
-    }
-    throw new Error(message || `API request failed (HTTP ${response.status}).`);
-  }
-  return payload;
+  return parseResponseText(responseText, response.status, retriedWithRefreshedToken);
 }
 
 export async function getJobs(onProgress) {
@@ -133,11 +161,28 @@ export async function getManagedJobs(onProgress) {
   return payload.jobs;
 }
 
-export async function importJobsFromCsv(csv, sourceName = "") {
-  return request("/jobs/import-csv", {
-    method: "POST",
-    body: { csv, ...(sourceName ? { sourceName } : {}) },
-  });
+export async function importJobsFromCsv(csv, sourceName = "", onProgress) {
+  let accessToken;
+  if (supabase) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    accessToken = data.session?.access_token;
+  }
+
+  const body = { csv, ...(sourceName ? { sourceName } : {}) };
+  let response = await sendUploadRequest("/jobs/import-csv", body, accessToken, onProgress);
+  let retriedWithRefreshedToken = false;
+  if (response.status === 401 && accessToken && supabase) {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error) {
+      throw new Error(`Your sign-in session could not be refreshed: ${error.message}`);
+    }
+    accessToken = data.session?.access_token;
+    if (!accessToken) throw new Error("Your sign-in session has expired. Sign in again.");
+    response = await sendUploadRequest("/jobs/import-csv", body, accessToken, onProgress);
+    retriedWithRefreshedToken = true;
+  }
+  return parseResponseText(response.text, response.status, retriedWithRefreshedToken);
 }
 
 export async function generateRwandaCsvFromFeeds(feeds) {

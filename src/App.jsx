@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { createJob, deleteJob, generateRwandaCsvFromFeeds, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
@@ -12,7 +12,8 @@ import Hero from "./components/Hero.jsx";
 import CommandPalette from "./components/CommandPalette.jsx";
 import Footer from "./components/Footer.jsx";
 import FilterPanel from "./components/FilterPanel.jsx";
-import LoadProgress from "./components/LoadProgress.jsx";
+import BridgeLoader from "./components/BridgeLoader.jsx";
+import LoadProgress, { BridgeMark, LoadingButton } from "./components/LoadProgress.jsx";
 import MapPage from "./components/MapPage.jsx";
 import MenuIcon from "./components/MenuIcon.jsx";
 import JobCard, { ApplyLink, OrganizationImage } from "./components/JobCard.jsx";
@@ -20,6 +21,7 @@ import { JobCardSkeleton } from "./components/Skeleton.jsx";
 import { deadlineLabel, formatDate, getOrganizationName, getSavedJobs, isExpired, saveJob } from "./lib/job-utils.js";
 
 const RSS_SOURCE_NAMES = ["ReliefWeb", "Impactpool", "Devex", "Unstop"];
+const JOB_INDEX_ROUTES = new Set(["/", "/jobs", "/map", "/internships", "/graduate-jobs", "/saved"]);
 const RWANDA_PROVINCE_TERMS = {
   "Eastern Province": ["eastern province", "rwamagana", "nyagatare", "kayonza", "ngoma", "kirehe", "bugesera", "gatsibo"],
   "Northern Province": ["northern province", "musanze", "gicumbi", "gakenke", "burera", "rulindo"],
@@ -92,24 +94,29 @@ function summarizeCsvEligibility(results) {
 function SignOutButton({ className, onMobileClose }) {
   const navigate = useNavigate();
   const [signOutError, setSignOutError] = useState("");
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleSignOut = async () => {
+    if (isSigningOut) return;
     setSignOutError("");
+    setIsSigningOut(true);
     try {
       await signOut();
       onMobileClose?.();
       navigate("/", { replace: true });
     } catch (error) {
       setSignOutError(error.message);
+    } finally {
+      setIsSigningOut(false);
     }
   };
 
   return (
     <>
-      <button className={className} type="button" onClick={handleSignOut}>
-        <MenuIcon name="logout" /><span className="sidebar-label">Log out</span>
-      </button>
-      {signOutError && <p className="signout-error" role="alert">{signOutError}</p>}
+      <LoadingButton className={className} type="button" onClick={handleSignOut} busy={isSigningOut} busyLabel="Signing out…">
+        <><MenuIcon name="logout" /><span className="sidebar-label">Log out</span></>
+      </LoadingButton>
+      {signOutError && <p className="signout-error" role="alert">{signOutError} <button className="text-link" type="button" onClick={handleSignOut}>Retry</button></p>}
     </>
   );
 }
@@ -196,7 +203,7 @@ function JobCollection({ eyebrow, title, jobs, onBrowse }) {
   );
 }
 
-function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
+function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const query = searchParams.get("q") || "";
@@ -222,6 +229,7 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   const [heroSearch, setHeroSearch] = useState(query);
   const [heroLocation, setHeroLocation] = useState("");
   const [debouncedHeroSearch, setDebouncedHeroSearch] = useState(query);
+  const [isFilterPending, startFilterTransition] = useTransition();
 
   useEffect(() => setHeroSearch(query), [query]);
   useEffect(() => {
@@ -360,24 +368,27 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
   };
 
   const clearFilters = () => {
-    setLocationFilter("All locations");
-    setCountryFilter(null);
-    setOrganizationFilter("");
-    setJobFunctionFilter("");
-    setSectorFilter("");
-    setSeniorityFilter("");
-    setContractFilter("");
-    setWorkArrangementFilter("");
-    setOrganisationTypeFilter("");
-    setDatePostedFilter("any");
-    setClosingDateFilter("any");
-    setExperienceFilter("any");
-    setSkillsFilter("");
-    setHeroSearch("");
-    setHeroLocation("");
-    setDebouncedHeroSearch("");
+    startFilterTransition(() => {
+      setLocationFilter("All locations");
+      setCountryFilter(null);
+      setOrganizationFilter("");
+      setJobFunctionFilter("");
+      setSectorFilter("");
+      setSeniorityFilter("");
+      setContractFilter("");
+      setWorkArrangementFilter("");
+      setOrganisationTypeFilter("");
+      setDatePostedFilter("any");
+      setClosingDateFilter("any");
+      setExperienceFilter("any");
+      setSkillsFilter("");
+      setHeroSearch("");
+      setHeroLocation("");
+      setDebouncedHeroSearch("");
+    });
     navigate("/");
   };
+  const isMatchingJobs = isSearching || isFilterPending;
 
   return (
     <>
@@ -478,48 +489,51 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
               onClose={() => setFiltersOpen(false)}
               onClearFilters={clearFilters}
               locationFilter={locationFilter}
-              setLocationFilter={setLocationFilter}
+              setLocationFilter={(value) => startFilterTransition(() => setLocationFilter(value))}
               countryFilter={countryFilter}
-              setCountryFilter={setCountryFilter}
+              setCountryFilter={(value) => startFilterTransition(() => setCountryFilter(value))}
               organizationFilter={organizationFilter}
-              setOrganizationFilter={setOrganizationFilter}
+              setOrganizationFilter={(value) => startFilterTransition(() => setOrganizationFilter(value))}
               jobFunctionFilter={jobFunctionFilter}
-              setJobFunctionFilter={setJobFunctionFilter}
+              setJobFunctionFilter={(value) => startFilterTransition(() => setJobFunctionFilter(value))}
               sectorFilter={sectorFilter}
-              setSectorFilter={setSectorFilter}
+              setSectorFilter={(value) => startFilterTransition(() => setSectorFilter(value))}
               seniorityFilter={seniorityFilter}
-              setSeniorityFilter={setSeniorityFilter}
+              setSeniorityFilter={(value) => startFilterTransition(() => setSeniorityFilter(value))}
               contractFilter={contractFilter}
-              setContractFilter={setContractFilter}
+              setContractFilter={(value) => startFilterTransition(() => setContractFilter(value))}
               workArrangementFilter={workArrangementFilter}
-              setWorkArrangementFilter={setWorkArrangementFilter}
+              setWorkArrangementFilter={(value) => startFilterTransition(() => setWorkArrangementFilter(value))}
               organisationTypeFilter={organisationTypeFilter}
-              setOrganisationTypeFilter={setOrganisationTypeFilter}
+              setOrganisationTypeFilter={(value) => startFilterTransition(() => setOrganisationTypeFilter(value))}
               datePostedFilter={datePostedFilter}
-              setDatePostedFilter={setDatePostedFilter}
+              setDatePostedFilter={(value) => startFilterTransition(() => setDatePostedFilter(value))}
               closingDateFilter={closingDateFilter}
-              setClosingDateFilter={setClosingDateFilter}
+              setClosingDateFilter={(value) => startFilterTransition(() => setClosingDateFilter(value))}
               experienceFilter={experienceFilter}
-              setExperienceFilter={setExperienceFilter}
+              setExperienceFilter={(value) => startFilterTransition(() => setExperienceFilter(value))}
               skillsFilter={skillsFilter}
               setSkillsFilter={setSkillsFilter}
               organizations={organizations}
             />
           )}
-          <section className="results" aria-labelledby="results-title" aria-busy={loading || isSearching}>
+          <section className="results" aria-labelledby="results-title" aria-busy={loading || isMatchingJobs}>
             <div className="results-heading">
               <div>
                 <p className="eyebrow-small">OPPORTUNITIES AROUND THE WORLD</p>
                 <h2 id="results-title">
                   {menuMode === "internships" ? "Internship opportunities" : menuMode === "graduate" ? "Graduate opportunities" : "Find your next role"}
                 </h2>
-                <p className="result-count">
+                <div className="result-count" aria-live="polite" aria-busy={loading || isMatchingJobs}>
                   {loading
-                    ? "Loading opportunities..."
-                    : isSearching
-                      ? <><MenuIcon name="loader" className="is-spinning" /> Updating search results...</>
-                      : `${visibleJobs.length} open ${visibleJobs.length === 1 ? "position" : "positions"}`}
-                </p>
+                    ? <><BridgeMark className="bridge-mark-inline" /> Fetching jobs</>
+                    : isMatchingJobs
+                      ? <LoadProgress compact label="Matching jobs" steps={[
+                        { label: "Read available jobs", complete: true },
+                        { label: "Match current search and filters", complete: false },
+                      ]} />
+                      : `${visibleJobs.length} matching ${visibleJobs.length === 1 ? "job" : "jobs"}`}
+                </div>
               </div>
               <div className="results-actions">
                 <button
@@ -546,7 +560,10 @@ function HomePage({ jobs, loading, jobsError, menuMode = "home" }) {
                     {Array.from({ length: 4 }, (_, index) => <JobCardSkeleton key={index} />)}
                   </div>
                 : jobsError
-                  ? <p className="api-message" role="alert">Could not load opportunities: {jobsError}</p>
+                  ? <div className="api-message" role="alert">
+                      <p>Could not load opportunities: {jobsError}</p>
+                      {onRetryJobs && <button className="button button-secondary" type="button" onClick={onRetryJobs}>Retry</button>}
+                    </div>
                   : visibleJobs.length
                 ? visibleJobs.map((job) => <JobCard key={job.id} job={job} />)
                 : <div className="empty-state"><MenuIcon name="search-off" className="empty-icon" /><h3>No matching opportunities</h3><p>Try another keyword or clear the selected filters.</p><button className="button button-secondary" type="button" onClick={clearFilters}>Clear filters</button></div>}
@@ -588,10 +605,12 @@ function JobDetailPage({ jobs = [] }) {
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [jobLoadProgress, setJobLoadProgress] = useState({ progress: 0, loaded: 0, total: null });
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [jobError, setJobError] = useState("");
   const [saved, setSaved] = useState(() => getSavedJobs().includes(slug));
   const [saveError, setSaveError] = useState("");
   const [shareError, setShareError] = useState("");
+  const [isSharing, setIsSharing] = useState(false);
 
   useEffect(() => {
     const syncSavedState = () => setSaved(getSavedJobs().includes(slug));
@@ -620,17 +639,20 @@ function JobDetailPage({ jobs = [] }) {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, loadAttempt]);
 
   if (loading) {
     return (
       <main className="not-found">
-        <LoadProgress {...jobLoadProgress} label="Loading opportunity details" />
+        <LoadProgress {...jobLoadProgress} unit="bytes" label="Fetching job details" steps={[
+          { label: "Request job details", complete: Boolean(job) },
+          { label: "Prepare opportunity page", complete: Boolean(job) },
+        ]} />
       </main>
     );
   }
   if (jobError) {
-    return <main className="not-found"><p className="eyebrow-small">UNABLE TO LOAD OPPORTUNITY</p><p role="alert">{jobError}</p><Link className="button button-primary" to="/">Back to jobs</Link></main>;
+    return <main className="not-found"><p className="eyebrow-small">UNABLE TO LOAD OPPORTUNITY</p><p role="alert">{jobError}</p><button className="button button-secondary" type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Retry</button><Link className="button button-primary" to="/">Back to jobs</Link></main>;
   }
   if (!job) {
     return <main className="not-found"><p className="eyebrow-small">OPPORTUNITY NOT FOUND</p><h1>This job may have moved.</h1><p>Browse current opportunities to find another role.</p><Link className="button button-primary" to="/">Back to jobs</Link></main>;
@@ -658,6 +680,7 @@ function JobDetailPage({ jobs = [] }) {
   };
   const handleShare = async () => {
     setShareError("");
+    setIsSharing(true);
     try {
       if (navigator.share) {
         await navigator.share({ title: job.title, text: `${job.title} at ${job.organization}`, url: window.location.href });
@@ -669,6 +692,8 @@ function JobDetailPage({ jobs = [] }) {
       }
     } catch (error) {
       if (error?.name !== "AbortError") setShareError(error?.message || "Could not share this opportunity.");
+    } finally {
+      setIsSharing(false);
     }
   };
   return (
@@ -695,12 +720,12 @@ function JobDetailPage({ jobs = [] }) {
                 <MenuIcon name="heart" />
                 <span>{saved ? "Saved" : "Save job"}</span>
               </button>
-              <button className="detail-share-button" type="button" onClick={handleShare} aria-label="Share this job">
-                <MenuIcon name="share" /><span>Share</span>
-              </button>
+              <LoadingButton className="detail-share-button" type="button" onClick={handleShare} busy={isSharing} busyLabel="Sharing…" aria-label="Share this job">
+                <><MenuIcon name="share" /><span>Share</span></>
+              </LoadingButton>
             </div>
-            {saveError && <p className="save-error" role="alert">{saveError}</p>}
-            {shareError && <p className="save-error" role="alert">{shareError}</p>}
+            {saveError && <p className="save-error" role="alert">{saveError} <button className="text-link" type="button" onClick={toggleSaved}>Retry</button></p>}
+            {shareError && <p className="save-error" role="alert">{shareError} <button className="text-link" type="button" onClick={handleShare}>Retry</button></p>}
             <h1>{job.title || "Opportunity details"}</h1>
             <div className="detail-meta">
               <span><MenuIcon name="map-pin" /> {job.location || "Location not listed"}</span>
@@ -825,9 +850,15 @@ function LoginPage() {
   const navigate = useNavigate();
   const [authNotice, setAuthNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authStep, setAuthStep] = useState("");
+  const [isResetting, setIsResetting] = useState(false);
   const [pendingProvider, setPendingProvider] = useState("");
   const [isCheckingSession, setIsCheckingSession] = useState(Boolean(supabase));
   const [hasSession, setHasSession] = useState(false);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const [authRetryAction, setAuthRetryAction] = useState(null);
+  const loginFormRef = useRef(null);
+  const pendingProviderRef = useRef("");
   const authPopupRef = useRef(null);
   const popupWatchRef = useRef(null);
   const providers = [
@@ -849,19 +880,57 @@ function LoginPage() {
     authPopupRef.current = null;
   };
 
+  const retrySessionCheck = () => {
+    setAuthNotice("");
+    setAuthRetryAction(null);
+    setIsCheckingSession(true);
+    setSessionAttempt((attempt) => attempt + 1);
+  };
+
+  const checkProviderProfile = async () => {
+    setPendingProvider("profile");
+    setAuthNotice("");
+    setAuthRetryAction(null);
+    try {
+      const user = await getCurrentProfile();
+      pendingProviderRef.current = "";
+      setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
+      navigate(dashboardPathForRole(user.role), { replace: true });
+    } catch (error) {
+      setAuthNotice(`Sign-in completed, but the profile check failed: ${error.message}`);
+      setAuthRetryAction(() => checkProviderProfile);
+    } finally {
+      setPendingProvider("");
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const email = document.getElementById("login-email")?.value?.trim();
+    if (!email) {
+      setAuthNotice("Enter your email address before requesting password recovery.");
+      return;
+    }
+    setAuthRetryAction(null);
+    setIsResetting(true);
+    setAuthNotice("");
+    try {
+      await sendPasswordReset(email);
+      setAuthNotice("Password recovery instructions were sent if the account exists.");
+    } catch (error) {
+      setAuthNotice(`Password recovery failed: ${error.message}`);
+      setAuthRetryAction(() => handlePasswordReset);
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   const watchAuthPopup = () => {
     const popup = authPopupRef.current;
     if (!popup) return;
     if (popup.closed) {
       authPopupRef.current = null;
       popupWatchRef.current = null;
-      setPendingProvider("");
-      getCurrentProfile()
-        .then((user) => {
-          setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
-          navigate(dashboardPathForRole(user.role), { replace: true });
-        })
-        .catch(() => setAuthNotice("The sign-in popup was closed before authentication completed."));
+      checkProviderProfile();
       return;
     }
     popupWatchRef.current = window.setTimeout(watchAuthPopup, 500);
@@ -880,6 +949,14 @@ function LoginPage() {
       } else {
         setAuthNotice(`Sign-in failed: ${callbackError}`);
         setIsCheckingSession(false);
+        setAuthRetryAction(() => () => {
+          const currentUrl = new URL(window.location.href);
+          currentUrl.searchParams.delete("error");
+          currentUrl.searchParams.delete("error_description");
+          window.history.replaceState({}, "", `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
+          setAuthNotice("");
+          setAuthRetryAction(null);
+        });
       }
       return undefined;
     }
@@ -891,16 +968,7 @@ function LoginPage() {
     const finishPopupSignIn = () => {
       if (!active) return;
       closeAuthPopup();
-      setPendingProvider("");
-      getCurrentProfile()
-        .then((user) => {
-          if (!active) return;
-          setAuthNotice(`Signed in as ${user.email} (${user.role}).`);
-          navigate(dashboardPathForRole(user.role), { replace: true });
-        })
-        .catch((error) => {
-          if (active) setAuthNotice(`Sign-in completed, but the API access check failed: ${error.message}`);
-        });
+    checkProviderProfile();
     };
 
     const handlePopupMessage = (event) => {
@@ -911,6 +979,8 @@ function LoginPage() {
         closeAuthPopup();
         setPendingProvider("");
         setAuthNotice(`Sign-in failed: ${event.data.message}`);
+        const provider = providers.find((item) => item.id === pendingProviderRef.current);
+        setAuthRetryAction(provider ? () => () => handleProviderSignIn(provider) : null);
       }
     };
     window.addEventListener("message", handlePopupMessage);
@@ -948,6 +1018,7 @@ function LoginPage() {
           window.close();
         } else {
           setAuthNotice(`Sign-in session check failed: ${error.message}`);
+          setAuthRetryAction(() => retrySessionCheck);
         }
       });
 
@@ -957,7 +1028,7 @@ function LoginPage() {
       subscription.unsubscribe();
       closeAuthPopup();
     };
-  }, [navigate]);
+  }, [navigate, sessionAttempt]);
 
   const handleProviderSignIn = async (provider) => {
     if (!isSupabaseConfigured) {
@@ -968,19 +1039,24 @@ function LoginPage() {
     const popup = window.open("about:blank", "jobbridge-oauth", "popup,width=520,height=680,resizable,scrollbars");
     if (!popup) {
       setAuthNotice("Your browser blocked the sign-in popup. Allow popups for this site, then try again.");
+      setAuthRetryAction(() => () => handleProviderSignIn(provider));
       return;
     }
 
     authPopupRef.current = popup;
     popupWatchRef.current = window.setTimeout(watchAuthPopup, 500);
+    pendingProviderRef.current = provider.id;
     setPendingProvider(provider.id);
     setAuthNotice("");
+    setAuthRetryAction(null);
     try {
       const authorizationUrl = await signInWithProvider(provider.id);
       if (popup.closed) {
         closeAuthPopup();
         setPendingProvider("");
+        pendingProviderRef.current = "";
         setAuthNotice("The sign-in popup was closed before authentication completed.");
+        setAuthRetryAction(() => () => handleProviderSignIn(provider));
         return;
       }
       popup.location.href = authorizationUrl;
@@ -989,20 +1065,36 @@ function LoginPage() {
       closeAuthPopup();
       setAuthNotice(`${provider.name} sign-in could not be started: ${error.message}`);
       setPendingProvider("");
+      setAuthRetryAction(() => () => handleProviderSignIn(provider));
     }
   };
 
   if (isCheckingSession) {
-    return <main className="login-shell"><p className="api-message" role="status">Checking your sign-in...</p></main>;
+    return <main className="login-shell"><LoadProgress label="Checking your profile" steps={[
+      { label: "Check saved sign-in session", complete: false },
+      { label: "Load account details", complete: false },
+    ]} /></main>;
   }
 
   if (hasSession) {
     return (
       <main className="login-shell">
         <section className="login-card" aria-labelledby="already-signed-in-title">
-          <p className="eyebrow-small">ACCOUNT ACTIVE</p>
-          <h1 id="already-signed-in-title">You're already signed in</h1>
-          <p className="login-copy">{authNotice || "Your JobBridge account is active."}</p>
+          {(authStep || pendingProvider) ? (
+            <LoadProgress label={authStep || (pendingProvider === "profile" ? "Checking your profile" : "Opening your account")} steps={[
+              { label: "Verify sign-in details", complete: Boolean(hasSession) },
+              { label: "Open the correct dashboard", complete: false },
+            ]} />
+          ) : (
+            <>
+              <p className="eyebrow-small">ACCOUNT ACTIVE</p>
+              <h1 id="already-signed-in-title">You're already signed in</h1>
+              <p className="login-copy" role={authRetryAction ? "alert" : undefined}>
+                {authNotice || "Your JobBridge account is active."}
+                {authRetryAction && <> <button className="text-link" type="button" onClick={() => authRetryAction()}>Retry</button></>}
+              </p>
+            </>
+          )}
           <Link className="button button-primary dashboard-button" to="/dashboard">Open dashboard</Link>
           <SignOutButton className="button button-secondary dashboard-button" />
         </section>
@@ -1028,45 +1120,69 @@ function LoginPage() {
         <p className="eyebrow-small">WELCOME BACK</p>
         <h1 id="login-title">Log in to JobBridge</h1>
         <p className="login-copy">Save opportunities and manage your job search.</p>
+        {pendingProvider && (
+          <LoadProgress
+            label={pendingProvider === "profile" ? "Checking your profile" : "Opening your account"}
+            steps={[
+              { label: "Connect to the sign-in provider", complete: pendingProvider === "profile" },
+              { label: "Verify your JobBridge profile", complete: false },
+            ]}
+          />
+        )}
         <div className="social-login-options">
           {providers.map((provider) => (
-            <button
+            <LoadingButton
               className="social-login-button"
               key={provider.name}
               type="button"
-              disabled={Boolean(pendingProvider) || isSubmitting}
+              busy={pendingProvider === provider.id}
+              busyLabel={`Opening ${provider.name}…`}
+              disabled={Boolean(pendingProvider) || isSubmitting || isResetting}
               onClick={() => handleProviderSignIn(provider)}
             >
               <span className="social-login-provider-mark" aria-hidden="true">{provider.name.slice(0, 1)}</span>
-              <span>{pendingProvider === provider.id ? "Opening sign-in..." : `Continue with ${provider.name}`}</span>
-            </button>
+              Continue with {provider.name}
+            </LoadingButton>
           ))}
         </div>
         <div className="login-divider"><span>Or continue with email</span></div>
-        <form onSubmit={async (event) => {
+        <form ref={loginFormRef} onSubmit={async (event) => {
           event.preventDefault();
           if (!isSupabaseConfigured) {
             setAuthNotice("Supabase sign-in is not configured. Set the VITE_SUPABASE_* variables and restart the frontend.");
             return;
           }
           setIsSubmitting(true);
+          setAuthStep("Checking details");
           setAuthNotice("");
+          setAuthRetryAction(null);
           try {
             const signedInUser = await signInWithEmail(
               event.currentTarget.elements.namedItem("email").value,
               event.currentTarget.elements.namedItem("password").value,
             );
             setHasSession(true);
+            setAuthStep("Opening your account");
             try {
               const user = await getCurrentProfile();
               navigate(dashboardPathForRole(user.role), { replace: true });
             } catch (error) {
               setAuthNotice(`Signed in as ${signedInUser.email}, but the API access check failed: ${error.message}`);
+              setAuthRetryAction(() => async () => {
+                try {
+                  const user = await getCurrentProfile();
+                  navigate(dashboardPathForRole(user.role), { replace: true });
+                } catch (retryError) {
+                  setAuthNotice(`The profile check failed: ${retryError.message}`);
+                }
+              });
             }
           } catch (error) {
             setAuthNotice(`Supabase sign-in failed: ${error.message}`);
+            setAuthRetryAction(() => () => loginFormRef.current?.requestSubmit());
           } finally {
             setIsSubmitting(false);
+            setAuthStep("");
           }
         }}>
           <label htmlFor="login-email">Email address</label>
@@ -1074,30 +1190,23 @@ function LoginPage() {
           <label htmlFor="login-password">Password</label>
           <input id="login-password" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required />
           <div className="login-options">
-            <button
+            <LoadingButton
               type="button"
+              busy={isResetting}
+              busyLabel="Checking details…"
+              disabled={isSubmitting || Boolean(pendingProvider)}
               onClick={async () => {
-                const email = document.getElementById("login-email")?.value?.trim();
-                if (!email) {
-                  setAuthNotice("Enter your email address before requesting password recovery.");
-                  return;
-                }
-                try {
-                  await sendPasswordReset(email);
-                  setAuthNotice("Password recovery instructions were sent if the account exists.");
-                } catch (error) {
-                  setAuthNotice(`Password recovery failed: ${error.message}`);
-                }
+                await handlePasswordReset();
               }}
             >
               Forgot password?
-            </button>
+            </LoadingButton>
           </div>
-          <button className="button button-primary" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Signing in..." : "Continue with Email"}
-          </button>
+          <LoadingButton className="button button-primary" type="submit" busy={isSubmitting} busyLabel={`${authStep || "Checking details"}…`} disabled={isResetting}>
+            Continue with Email
+          </LoadingButton>
         </form>
-        {authNotice && <p className="login-notice" role="status">{authNotice}</p>}
+        {authNotice && <p className="login-notice" role={authRetryAction ? "alert" : "status"}>{authNotice} {authRetryAction && <button className="text-link" type="button" onClick={() => authRetryAction()}>Retry</button>}</p>}
         <p className="login-signup">Accounts are created by invitation through JobBridge administrators.</p>
         </section>
       </div>
@@ -1105,7 +1214,7 @@ function LoginPage() {
   );
 }
 
-function SavedPage({ jobs, loading, jobsError }) {
+function SavedPage({ jobs, loading, jobsError, onRetryJobs }) {
   const [savedSlugs, setSavedSlugs] = useState(getSavedJobs);
   useEffect(() => {
     const syncSavedJobs = () => setSavedSlugs(getSavedJobs());
@@ -1125,7 +1234,10 @@ function SavedPage({ jobs, loading, jobsError }) {
       {loading ? (
         <p className="api-message" role="status">Loading saved opportunities...</p>
       ) : jobsError ? (
-        <p className="api-message" role="alert">Could not load saved opportunities: {jobsError}</p>
+        <div className="api-message" role="alert">
+          <p>Could not load saved opportunities: {jobsError}</p>
+          {onRetryJobs && <button className="button button-secondary" type="button" onClick={onRetryJobs}>Retry</button>}
+        </div>
       ) : savedJobs.length ? (
         <div className="saved-grid">
           {savedJobs.map((job) => <JobCard key={job.id} job={job} />)}
@@ -1193,7 +1305,7 @@ function jobToForm(job) {
   };
 }
 
-function CandidateDashboard({ user, jobs, jobsLoading, jobsError }) {
+function CandidateDashboard({ user, jobs, jobsLoading, jobsError, onRetryJobs }) {
   const [savedSlugs, setSavedSlugs] = useState(getSavedJobs);
   useEffect(() => {
     const syncSavedJobs = () => setSavedSlugs(getSavedJobs());
@@ -1224,7 +1336,10 @@ function CandidateDashboard({ user, jobs, jobsLoading, jobsError }) {
         {jobsLoading ? (
           <p className="api-message" role="status">Loading saved opportunities...</p>
         ) : jobsError ? (
-          <p className="api-message" role="alert">Could not load saved opportunities: {jobsError}</p>
+          <div className="api-message" role="alert">
+            <p>Could not load saved opportunities: {jobsError}</p>
+            {onRetryJobs && <button className="button button-secondary" type="button" onClick={onRetryJobs}>Retry</button>}
+          </div>
         ) : savedJobs.length ? (
           <div className="saved-grid">
             {savedJobs.slice(0, 4).map((job) => <JobCard key={job.id} job={job} />)}
@@ -1246,15 +1361,21 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [managedJobs, setManagedJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dashboardProgress, setDashboardProgress] = useState({ progress: null, loaded: 0, total: null });
+  const [dashboardStage, setDashboardStage] = useState("Checking your profile");
+  const [profileChecked, setProfileChecked] = useState(false);
+  const [dashboardLoadAttempt, setDashboardLoadAttempt] = useState(0);
   const [dashboardError, setDashboardError] = useState("");
   const [form, setForm] = useState(emptyJobForm);
   const [editingSlug, setEditingSlug] = useState("");
   const actionLockRef = useRef(false);
   const csvInputRef = useRef(null);
   const [activeAction, setActiveAction] = useState("");
+  const [retryAction, setRetryAction] = useState(null);
+  const [csvUploadProgress, setCsvUploadProgress] = useState(null);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const [csvImportReport, setCsvImportReport] = useState([]);
+  const jobFormRef = useRef(null);
   const [managedSearch, setManagedSearch] = useState("");
   const [managedStatus, setManagedStatus] = useState("all");
   const [csvSourceName, setCsvSourceName] = useState("");
@@ -1281,6 +1402,11 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   useEffect(() => {
     let active = true;
     async function loadDashboard() {
+      setLoading(true);
+      setDashboardError("");
+      setProfileChecked(false);
+      setDashboardStage("Checking your profile");
+      setDashboardProgress({ progress: null, loaded: 0, total: null });
       try {
         if (!isSupabaseConfigured) {
           throw new Error("Supabase sign-in is not configured for this application.");
@@ -1288,12 +1414,18 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         const currentUser = await getCurrentProfile();
         if (!active) return;
         setUser(currentUser);
+        setProfileChecked(true);
         if (currentUser.role === "admin" || currentUser.role === "employer") {
-          const jobs = await getManagedJobs(setDashboardProgress);
+          setDashboardStage("Loading your listings");
+          const jobs = await getManagedJobs();
           if (active) setManagedJobs(jobs);
+          if (active) setDashboardProgress({ progress: 100, loaded: jobs.length, total: jobs.length });
         }
       } catch (error) {
-        if (active) setDashboardError(error.message);
+        if (active) {
+          setDashboardError(error.message);
+          setRetryAction(() => () => setDashboardLoadAttempt((attempt) => attempt + 1));
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -1302,7 +1434,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     return () => {
       active = false;
     };
-  }, []);
+  }, [dashboardLoadAttempt]);
 
   const updateForm = (event) => {
     const { name, value } = event.target;
@@ -1326,11 +1458,12 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   };
 
   const handleSave = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
     if (!beginAction("save")) return;
     setFormError("");
     setDashboardError("");
     setNotice("");
+    setRetryAction(null);
 
     try {
       const payload = {
@@ -1376,17 +1509,19 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       setEditingSlug("");
     } catch (error) {
       setFormError(error.message);
+      setRetryAction(() => () => jobFormRef.current?.requestSubmit());
     } finally {
       endAction();
     }
   };
 
-  const handleDelete = async (job) => {
-    if (actionLockRef.current || !window.confirm(`Delete "${job.title}"? This cannot be undone.`)) return;
+  const handleDelete = async (job, skipConfirmation = false) => {
+    if (actionLockRef.current || (!skipConfirmation && !window.confirm(`Delete "${job.title}"? This cannot be undone.`))) return;
     if (!beginAction(`delete:${job.slug}`)) return;
     setNotice("");
     setDashboardError("");
     setFormError("");
+    setRetryAction(null);
     try {
       await deleteJob(job.slug);
       setManagedJobs((current) => current.filter((item) => item.slug !== job.slug));
@@ -1394,22 +1529,35 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       setNotice("Job listing deleted.");
     } catch (error) {
       setDashboardError(error.message);
+      setRetryAction(() => () => handleDelete(job, true));
     } finally {
       endAction();
     }
   };
 
-  const handleImportCsv = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  const importCsvFile = async (file) => {
     if (!file || !beginAction("import-csv")) return;
     setDashboardError("");
     setFormError("");
     setNotice("");
     setCsvImportReport([]);
+    setRetryAction(null);
+    setCsvUploadProgress({ stage: "reading", progress: null, loaded: 0, total: null });
 
+    let importCompleted = false;
     try {
-      const result = await importJobsFromCsv(await file.text(), csvSourceName);
+      const csv = await file.text();
+      setCsvUploadProgress({ stage: "uploading", progress: null, loaded: 0, total: null });
+      const result = await importJobsFromCsv(csv, csvSourceName, (progress) => {
+        const processing = progress.progress === 100;
+        setCsvUploadProgress({
+          ...progress,
+          progress: processing ? null : progress.progress,
+          stage: processing ? "processing" : "uploading",
+        });
+      });
+      importCompleted = true;
+      setCsvUploadProgress((current) => ({ ...current, stage: "refreshing", progress: null }));
       setCsvImportReport(result.results);
       setManagedJobs(await getManagedJobs());
       const eligibilitySummary = summarizeCsvEligibility(result.results);
@@ -1423,15 +1571,33 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       if (failureSummary) setDashboardError(failureSummary);
     } catch (error) {
       setDashboardError(error.message);
+      setRetryAction(() => importCompleted
+        ? async () => {
+          try {
+            setManagedJobs(await getManagedJobs());
+            setDashboardError("");
+          } catch (refreshError) {
+            setDashboardError(refreshError.message);
+          }
+        }
+        : () => importCsvFile(file));
     } finally {
+      setCsvUploadProgress(null);
       endAction();
     }
+  };
+
+  const handleImportCsv = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    return importCsvFile(file);
   };
 
   const handleGenerateCsvFromFeeds = async () => {
     if (!beginAction("generate-rss-csv")) return;
     setDashboardError("");
     setNotice("");
+    setRetryAction(null);
 
     try {
       const result = await generateRwandaCsvFromFeeds(rssFeedUrls);
@@ -1457,9 +1623,13 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       const feedErrors = result.results
         .filter((source) => source.error)
         .map((source) => `${source.source}: ${source.error}`);
-      if (feedErrors.length) setDashboardError(feedErrors.join(" | "));
+      if (feedErrors.length) {
+        setDashboardError(feedErrors.join(" | "));
+        setRetryAction(() => handleGenerateCsvFromFeeds);
+      }
     } catch (error) {
       setDashboardError(error.message);
+      setRetryAction(() => handleGenerateCsvFromFeeds);
     } finally {
       endAction();
     }
@@ -1478,6 +1648,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     setDashboardError("");
     setFormError("");
     setNotice("");
+    setRetryAction(null);
     try {
       const result = await publishAllDraftJobsNow();
       setManagedJobs(await getManagedJobs());
@@ -1486,6 +1657,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         : "No approved, verified draft listings are currently eligible for publication.");
     } catch (error) {
       setDashboardError(error.message);
+      setRetryAction(() => handlePublishAllDrafts);
     } finally {
       endAction();
     }
@@ -1494,7 +1666,15 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   if (loading) {
     return (
       <main className="dashboard-shell">
-        <LoadProgress {...dashboardProgress} label="Loading your dashboard" />
+        <LoadProgress
+          {...dashboardProgress}
+          unit="jobs"
+          label={dashboardStage}
+          steps={[
+            { label: "Verify your profile", complete: profileChecked },
+            { label: "Load managed listings", complete: dashboardProgress.progress === 100 },
+          ]}
+        />
       </main>
     );
   }
@@ -1504,6 +1684,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         <p className="eyebrow-small">ACCOUNT REQUIRED</p>
         <h1>Sign in to continue</h1>
         <p className="dashboard-copy">{dashboardError}</p>
+        <button className="button button-secondary dashboard-button" type="button" onClick={() => retryAction?.()}>Retry</button>
         <Link className="button button-primary dashboard-button" to="/login">Go to sign in</Link>
       </main>
     );
@@ -1519,7 +1700,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     );
   }
   if (user?.role === "candidate") {
-    return <CandidateDashboard user={user} jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} />;
+    return     <CandidateDashboard user={user} jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} onRetryJobs={onRetryJobs} />;
   }
   if (!user || !["admin", "employer"].includes(user.role)) {
     return (
@@ -1566,10 +1747,26 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               onChange={handleImportCsv}
               disabled={isBusy}
             />
-            <button className="button button-secondary dashboard-button" type="button" onClick={() => csvInputRef.current?.click()} disabled={isBusy}>
-              <MenuIcon name={activeAction === "import-csv" ? "loader" : "download"} className={activeAction === "import-csv" ? "is-spinning" : ""} />
-              {activeAction === "import-csv" ? "Importing CSV jobs..." : "Import jobs from CSV"}
-            </button>
+            <LoadingButton className="button button-secondary dashboard-button" type="button"
+              onClick={() => csvInputRef.current?.click()} busy={activeAction === "import-csv"}
+              busyLabel="Importing jobs…" disabled={isBusy}>
+              <><MenuIcon name="download" />Import jobs from CSV</>
+            </LoadingButton>
+            {activeAction === "import-csv" && csvUploadProgress && (
+              <LoadProgress
+                loaded={csvUploadProgress.loaded}
+                total={csvUploadProgress.total}
+                progress={["processing", "refreshing"].includes(csvUploadProgress.stage) ? null : csvUploadProgress.progress}
+                unit="bytes"
+                label={csvUploadProgress.stage === "reading" ? "Reading CSV file" : csvUploadProgress.stage === "processing" ? "Validating CSV rows" : csvUploadProgress.stage === "refreshing" ? "Updating your listings" : "Uploading CSV"}
+                steps={[
+                  { label: "Read the selected CSV", complete: csvUploadProgress.stage !== "reading" },
+                  { label: "Upload file bytes", complete: ["processing", "refreshing"].includes(csvUploadProgress.stage) },
+                  { label: "Validate and import rows", complete: csvUploadProgress.stage === "refreshing" },
+                  { label: "Refresh managed listings", complete: false },
+                ]}
+              />
+            )}
             <label className="dashboard-ingest-source">
               Default provider if the CSV has no source column or listing URL
               <select value={csvSourceName} onChange={(event) => setCsvSourceName(event.target.value)} disabled={isBusy}>
@@ -1593,20 +1790,23 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
                   />
                 </label>
               ))}
-              <button
+              <LoadingButton
                 className="button button-primary dashboard-button"
                 type="button"
                 onClick={handleGenerateCsvFromFeeds}
+                busy={activeAction === "generate-rss-csv"}
+                busyLabel="Fetching feeds…"
                 disabled={isBusy}
               >
-                <MenuIcon name={activeAction === "generate-rss-csv" ? "loader" : "download"} className={activeAction === "generate-rss-csv" ? "is-spinning" : ""} />
-                {activeAction === "generate-rss-csv" ? "Generating CSV..." : "Generate CSV from feeds"}
-              </button>
+                <><MenuIcon name="download" />Generate CSV from feeds</>
+              </LoadingButton>
+              {activeAction === "generate-rss-csv" && <LoadProgress label="Fetching and checking feed entries" steps={[{ label: "Fetch configured feeds", complete: false }, { label: "Prepare import-ready CSV", complete: false }]} />}
             </section>
-            <button className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts} disabled={isBusy}>
-              <MenuIcon name={activeAction === "publish" ? "loader" : "send"} className={activeAction === "publish" ? "is-spinning" : ""} />
-              {activeAction === "publish" ? "Publishing approved jobs..." : "Publish all approved jobs"}
-            </button>
+            <LoadingButton className="button button-secondary dashboard-button" type="button" onClick={handlePublishAllDrafts}
+              busy={activeAction === "publish"} busyLabel="Publishing approved jobs…" disabled={isBusy}>
+              <><MenuIcon name="send" />Publish all approved jobs</>
+            </LoadingButton>
+            {activeAction === "publish" && <LoadProgress label="Publishing approved jobs" steps={[{ label: "Validate approved listings", complete: false }, { label: "Publish eligible jobs", complete: false }]} />}
             <p className="dashboard-ingest-help">CSV rows are checked individually for Rwanda evidence. Supported provider URLs (including Impactpool scraper start URLs) can identify the source automatically; otherwise choose a provider above. Accepted rows are saved as drafts, and missing direct listing or application links are flagged for review before approval. Up to 100 rows per CSV.</p>
             <a
               className="text-link dashboard-ingest-help"
@@ -1618,7 +1818,13 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           </div>
         )}
       </div>
-      {dashboardError && <p className="dashboard-message dashboard-message-error" role="alert"><MenuIcon name="alert-circle" className="message-icon" />{dashboardError}</p>}
+      {dashboardError && (
+        <p className="dashboard-message dashboard-message-error" role="alert">
+          <MenuIcon name="alert-circle" className="message-icon" />
+          {dashboardError}
+          {retryAction && <button className="text-link" type="button" onClick={() => retryAction()}>Retry</button>}
+        </p>
+      )}
       {notice && <p className="dashboard-message" role="status"><MenuIcon name="check-circle" className="message-icon" />{notice}</p>}
       {isAdmin && csvImportReport.length > 0 && (
         <section className="csv-import-report" aria-labelledby="csv-import-report-title">
@@ -1675,7 +1881,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
 
       <section className="dashboard-panel" aria-labelledby="job-form-title">
         <h2 id="job-form-title">{editingSlug ? "Edit job listing" : "Create a job listing"}</h2>
-        <form className="dashboard-form" onSubmit={handleSave}>
+        <form ref={jobFormRef} className="dashboard-form" onSubmit={handleSave}>
           <label>Job title<input name="title" value={form.title} onChange={updateForm} maxLength="180" required /></label>
           <label>Organization<input name="organization" value={form.organization} onChange={updateForm} maxLength="180" required /></label>
           <label>Location<input name="location" value={form.location} onChange={updateForm} maxLength="180" required /></label>
@@ -1716,12 +1922,12 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               </select>
             </label>
           )}
-          {formError && <p className="dashboard-message dashboard-message-error dashboard-form-wide" role="alert"><MenuIcon name="alert-circle" className="message-icon" />{formError}</p>}
+          {formError && <p className="dashboard-message dashboard-message-error dashboard-form-wide" role="alert"><MenuIcon name="alert-circle" className="message-icon" />{formError} {retryAction && <button className="text-link" type="button" onClick={() => retryAction()}>Retry</button>}</p>}
           <div className="dashboard-form-actions dashboard-form-wide">
-            <button className="button button-primary dashboard-button" type="submit" disabled={isBusy}>
-              <MenuIcon name={activeAction === "save" ? "loader" : "save"} className={activeAction === "save" ? "is-spinning" : ""} />
-              {activeAction === "save" ? "Saving listing..." : editingSlug ? "Update job listing" : "Save job listing"}
-            </button>
+            <LoadingButton className="button button-primary dashboard-button" type="submit" busy={activeAction === "save"}
+              busyLabel={editingSlug ? "Saving changes…" : "Saving job…"} disabled={isBusy}>
+              <><MenuIcon name="save" />{editingSlug ? "Update job listing" : "Save job listing"}</>
+            </LoadingButton>
             {editingSlug && <button className="button button-secondary dashboard-button" type="button" onClick={resetForm} disabled={isBusy}><MenuIcon name="close" />Cancel editing</button>}
           </div>
         </form>
@@ -1773,10 +1979,11 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
                     setFormError("");
                     setNotice("");
                   }}><MenuIcon name="pencil" />Edit</button>}
-                  {canEditJob(job) && <button className="text-link dashboard-row-action dashboard-delete" type="button" disabled={isBusy} aria-label={`Delete job listing: ${job.title}`} onClick={() => handleDelete(job)}>
-                    <MenuIcon name={activeAction === `delete:${job.slug}` ? "loader" : "trash"} className={activeAction === `delete:${job.slug}` ? "is-spinning" : ""} />
-                    {activeAction === `delete:${job.slug}` ? "Deleting..." : "Delete listing"}
-                  </button>}
+                  {canEditJob(job) && <LoadingButton className="text-link dashboard-row-action dashboard-delete" type="button"
+                    busy={activeAction === `delete:${job.slug}`} busyLabel="Deleting listing…" disabled={isBusy}
+                    aria-label={`Delete job listing: ${job.title}`} onClick={() => handleDelete(job)}>
+                    <><MenuIcon name="trash" />Delete listing</>
+                  </LoadingButton>}
                   {!canEditJob(job) && <span className="dashboard-readonly">Only draft listings can be changed.</span>}
                 </div>
               </article>
@@ -1794,12 +2001,15 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [jobs, setJobs] = useState([]);
   const [jobsLoading, setJobsLoading] = useState(true);
   const [jobsProgress, setJobsProgress] = useState({ progress: 0, loaded: 0, total: null });
+  const [jobsLoadAttempt, setJobsLoadAttempt] = useState(0);
+  const [showJobsLoader, setShowJobsLoader] = useState(false);
   const [jobsError, setJobsError] = useState("");
   const [commandOpen, setCommandOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -1872,7 +2082,12 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    let completionTimeout;
+    const loaderTimer = window.setTimeout(() => {
+      if (active) setShowJobsLoader(true);
+    }, 180);
+    setJobsLoading(true);
+    setJobsError("");
+    setJobsProgress({ progress: 0, loaded: 0, total: null });
     getJobs((progress) => {
       if (active) setJobsProgress(progress);
     })
@@ -1884,16 +2099,38 @@ export default function App() {
       })
       .finally(() => {
         if (active) {
-          completionTimeout = window.setTimeout(() => {
-            if (active) setJobsLoading(false);
-          }, 240);
+          window.clearTimeout(loaderTimer);
+          setJobsLoading(false);
         }
       });
     return () => {
       active = false;
-      window.clearTimeout(completionTimeout);
+      window.clearTimeout(loaderTimer);
     };
-  }, []);
+  }, [jobsLoadAttempt]);
+
+  const retryJobs = () => {
+    setJobsLoading(true);
+    setJobsError("");
+    setJobsLoadAttempt((attempt) => attempt + 1);
+  };
+
+  const routeNeedsJobIndex = JOB_INDEX_ROUTES.has(pathname);
+  useEffect(() => {
+    if (!routeNeedsJobIndex && showJobsLoader) setShowJobsLoader(false);
+  }, [routeNeedsJobIndex, showJobsLoader]);
+
+  if (showJobsLoader && routeNeedsJobIndex) {
+    return <BridgeLoader
+      progress={jobsProgress.total !== null && Number.isFinite(jobsProgress.progress) ? jobsProgress.progress : undefined}
+      message="Fetching jobs"
+      done={!jobsLoading && !jobsError}
+      error={jobsError || undefined}
+      onRetry={retryJobs}
+      onArrive={() => setShowJobsLoader(false)}
+      logoSrc="/logo.png"
+    />;
+  }
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? "app-shell-collapsed" : ""}`}>
@@ -1913,16 +2150,15 @@ export default function App() {
           isLoggedIn={isLoggedIn}
           onOpenCommand={() => setCommandOpen(true)}
         />
-        {jobsLoading && <LoadProgress {...jobsProgress} label="Loading opportunities" />}
         <Routes>
-          <Route path="/" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
-          <Route path="/jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
-          <Route path="/map" element={<MapPage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
-          <Route path="/internships" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} menuMode="internships" />} />
-          <Route path="/graduate-jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} menuMode="graduate" />} />
+          <Route path="/" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} onRetryJobs={retryJobs} />} />
+          <Route path="/jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} onRetryJobs={retryJobs} />} />
+          <Route path="/map" element={<MapPage jobs={jobs} loading={jobsLoading} jobsError={jobsError} onRetryJobs={retryJobs} />} />
+          <Route path="/internships" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} onRetryJobs={retryJobs} menuMode="internships" />} />
+          <Route path="/graduate-jobs" element={<HomePage jobs={jobs} loading={jobsLoading} jobsError={jobsError} onRetryJobs={retryJobs} menuMode="graduate" />} />
           <Route path="/jobs/:slug" element={<JobDetailPage jobs={jobs} />} />
-          <Route path="/saved" element={<SavedPage jobs={jobs} loading={jobsLoading} jobsError={jobsError} />} />
-          <Route path="/dashboard" element={<DashboardPage jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} />} />
+          <Route path="/saved" element={<SavedPage jobs={jobs} loading={jobsLoading} jobsError={jobsError} onRetryJobs={retryJobs} />} />
+          <Route path="/dashboard" element={<DashboardPage jobs={jobs} jobsLoading={jobsLoading} jobsError={jobsError} onRetryJobs={retryJobs} />} />
           <Route path="/admin/dashboard" element={<DashboardPage requiredRole="admin" />} />
           <Route path="/employer/dashboard" element={<DashboardPage requiredRole="employer" />} />
           <Route path="/sources" element={<SourcesPage />} />

@@ -217,14 +217,49 @@ h1, h2, h3, p { margin-top: 0; }
 .results-heading h2 { font-family: Manrope, sans-serif; font-size: 24px; letter-spacing: -.7px; margin: 6px 0 3px; }
 .result-count { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; margin: 0; }
 .result-count svg { width: 12px; height: 12px; }
-.load-progress { display: grid; gap: 5px; padding: 8px 20px 9px; border-bottom: 1px solid var(--border-soft); background: var(--surface); }
-.load-progress-copy { display: flex; align-items: center; gap: 10px; min-height: 13px; color: var(--muted); font-size: 10px; }
-.load-progress-copy strong { margin-left: auto; color: var(--blue); font-size: 10px; font-variant-numeric: tabular-nums; }
-.load-progress-track { position: relative; height: 3px; overflow: hidden; border-radius: 999px; background: var(--surface-hover); }
-.load-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1785ff, #39d2ff); box-shadow: 0 0 10px rgba(23, 133, 255, .55); transition: width .18s ease-out; }
-.load-progress-indeterminate > span { width: 38%; animation: load-progress-sweep 1.15s ease-in-out infinite alternate; }
-@keyframes load-progress-sweep { from { transform: translateX(-8%); } to { transform: translateX(175%); } }
-@media (prefers-reduced-motion: reduce) { .load-progress-indeterminate > span { animation: none; width: 100%; } }
+.bridge-loader { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--body); }
+.bridge-loader-compact { width: min(280px, 100%); gap: 5px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.bridge-loader-compact .bridge-loader-heading { grid-template-columns: 24px minmax(0, 1fr); column-gap: 6px; }
+.bridge-loader-compact .bridge-mark { width: 24px; height: 16px; }
+.bridge-loader-compact .bridge-loader-step { margin: 0; font-size: 10px; }
+.bridge-loader-compact .bridge-loader-track { height: 3px; }
+.bridge-loader-compact .bridge-loader-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; font-size: 9px; }
+.bridge-loader-heading { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; column-gap: 12px; }
+.bridge-mark { grid-row: span 3; width: 58px; height: 40px; overflow: visible; }
+.bridge-arch, .bridge-deck, .bridge-supports { fill: none; stroke: var(--blue); stroke-linecap: round; stroke-width: 2; }
+.bridge-supports { stroke: var(--blue-border); stroke-width: 1.5; }
+.bridge-deck { stroke: var(--navy); }
+.bridge-light-glow { fill: var(--amber); opacity: .25; animation: bridge-glow 1.25s ease-in-out infinite alternate; }
+.bridge-light { fill: var(--amber); filter: drop-shadow(0 0 3px var(--amber)); transform-box: fill-box; transform-origin: center; animation: bridge-cross 1.25s ease-in-out infinite alternate; }
+@keyframes bridge-cross { to { transform: translateX(48px); } }
+@keyframes bridge-glow { to { opacity: .75; } }
+.bridge-loader-step { grid-column: 2; margin: 7px 0 0; color: var(--body); font-size: 12px; }
+.bridge-loader-result { grid-column: 2; margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.bridge-loader-percent { grid-column: 2; color: var(--amber); font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
+.bridge-loader-track { position: relative; width: 100%; height: 6px; overflow: hidden; border-radius: 999px; background: var(--surface-hover); }
+.bridge-loader-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), var(--amber)); transition: width .18s ease-out; }
+.bridge-loader-track > .bridge-loader-indeterminate { width: 36%; animation: bridge-loader-sweep 1.15s ease-in-out infinite alternate; }
+@keyframes bridge-loader-sweep { from { transform: translateX(-8%); } to { transform: translateX(190%); } }
+.bridge-loader-count { margin: -4px 0 0; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.bridge-loader-steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 11px; }
+.bridge-loader-steps li { display: flex; align-items: center; gap: 8px; }
+.bridge-loader-steps li > span { width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; font-size: 10px; }
+.bridge-loader-steps .bridge-loader-step-complete { color: var(--body); }
+.bridge-loader-steps .bridge-loader-step-complete > span { border-color: var(--amber); color: var(--amber); }
+.bridge-loader-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--danger); font-size: 12px; }
+.bridge-loader-error p { margin: 0; }
+.bridge-mark-inline { grid-row: auto; width: 24px; height: 16px; flex: 0 0 24px; vertical-align: middle; }
+.bridge-mark-inline .bridge-arch, .bridge-mark-inline .bridge-deck, .bridge-mark-inline .bridge-supports { stroke: currentColor; }
+.bridge-mark-button { grid-row: auto; width: 24px; height: 16px; flex: 0 0 24px; }
+.bridge-mark-button .bridge-arch, .bridge-mark-button .bridge-deck, .bridge-mark-button .bridge-supports { stroke: currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .bridge-light, .bridge-light-glow, .bridge-loader-track > .bridge-loader-indeterminate { animation: none; }
+  .bridge-loader-track > .bridge-loader-indeterminate { width: 100%; }
+}
+@media (max-width: 520px) {
+  .bridge-loader { padding: 12px; }
+  .bridge-loader-steps { font-size: 10px; }
+}
 .sort-control { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; }
 .sort-control select { height: 34px; padding: 0 25px 0 9px; color: var(--body); font-size: 11px; }
 .job-list { display: grid; gap: 12px; }
