@@ -171,17 +171,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero-search-field input::placeholder { color: #879ab8; opacity: 1; }
 .hero-search-button { min-height: 48px; height: auto; border-radius: 11px; padding: 0 19px; background: linear-gradient(110deg, #0084ff, #0a66ff 65%, #1945b4); box-shadow: 0 8px 20px rgba(10,102,255,.25); }
 .hero-search-button:hover { background: linear-gradient(110deg, #2798ff, #1574ff 65%, #2455c7); }
-.hero-quick-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #9eb2d0; font-size: 11px; }
-.hero-quick-filters > span { margin-right: 2px; }
-.hero-quick-filters button { min-height: 32px; border: 1px solid rgba(149, 183, 238, .24); border-radius: 18px; padding: 0 12px; background: rgba(20, 45, 89, .58); color: #d5e4fb; font-size: 10px; font-weight: 650; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
-.hero-quick-filters button:hover { border-color: rgba(255,168,0,.7); background: rgba(255,168,0,.1); transform: translateY(-1px); }
-.hero-stats { width: min(780px, 100%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 11px; }
-.hero-stat { display: grid; grid-template-columns: 35px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 11px; padding: 13px 15px; border: 1px solid rgba(153, 190, 245, .17); border-radius: 12px; background: rgba(11, 34, 75, .58); backdrop-filter: blur(12px); }
-.hero-stat-icon { grid-row: 1 / 3; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(58, 143, 255, .28); border-radius: 10px; background: rgba(10, 102, 255, .16); color: #73baff; }
-.hero-stat-icon .menu-icon { width: 16px; height: 16px; }
-.hero-stat-value { color: #fff; font-family: Manrope, "Avenir Next", sans-serif; font-size: 19px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.hero-stat-label { color: #9db1d1; font-size: 10px; }
-
 .page-shell { width: min(1160px, calc(100% - 56px)); }
 .job-browse-nav { display: none; }
 .category-discovery { grid-template-columns: 190px minmax(0, 1fr); padding: 29px 0 0; }
@@ -190,8 +179,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-weight: 800;
 }
 .category-chip { min-height: 50px; border-radius: 12px; background: var(--surface); }
-.location-strip { gap: 8px; padding: 18px 0; }
-.location-pill { min-height: 38px; padding: 0 14px; border-radius: 999px; background: var(--surface); }
 .discovery-sections { gap: 34px; padding-top: 35px; }
 .collection-heading { margin-bottom: 17px; }
 .collection-heading h2 { font-size: 24px; }
@@ -379,11 +366,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero-search-field { border-right: 0; border-bottom: 1px solid rgba(154,183,227,.18); padding: 10px 11px; }
   .hero-search-location { border-bottom: 0; }
   .hero-search-button { width: 100%; min-height: 46px; }
-  .hero-stats { gap: 7px; }
-  .hero-stat { grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding: 10px 8px; }
-  .hero-stat-icon { width: 28px; height: 28px; }
-  .hero-stat-value { font-size: 16px; }
-  .hero-stat-label { font-size: 9px; }
   .category-discovery { grid-template-columns: 1fr; gap: 10px; padding-top: 22px; }
   .category-list { margin-right: -16px; }
   .discovery-sections { gap: 27px; padding-top: 27px; }
@@ -456,10 +438,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .brand img { width: 29px; height: 30px; }
   .header-post-job { padding: 0; font-size: 0; }
   .header-post-job .menu-icon { display: block; width: 17px; height: 17px; }
-  .hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-  .hero-stat { grid-template-columns: 1fr; grid-template-rows: auto auto auto; gap: 5px; padding: 9px 7px; }
-  .hero-stat-icon { grid-row: auto; width: 27px; height: 27px; }
-  .hero-stat-label { font-size: 8px; white-space: nowrap; }
   .job-card-footer { align-items: flex-start; }
   .card-footer-info { max-width: 100%; }
   .command-overlay { padding: 10vh 12px 20px; }
@@ -486,11 +464,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .hero-inner > * { pointer-events: auto; }
 .hero-copy-block { width: min(760px, 100%); max-width: 760px; }
-.hero-quick-filters { width: fit-content; max-width: 100%; }
 .hero h1 { max-width: 650px; font-size: clamp(42px, 5.25vw, 68px); }
 .hero-copy { max-width: 560px; }
 .hero-search { width: min(820px, 100%); }
-.hero-stats { width: min(820px, 100%); }
 .rwanda-hero-scene {
   position: absolute;
   z-index: 0;

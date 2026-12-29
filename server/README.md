@@ -55,11 +55,12 @@ Provider setup guides: [Google](https://supabase.com/docs/guides/auth/social-sig
 - `GET /api/health` — database connectivity check
 - `GET /api/jobs` — active, unexpired jobs; supports `q`, `location`, `contract_type`, `limit`, and `offset`
 - `GET /api/jobs/:slug` — active job details
-- `GET /api/jobs/manage` — authenticated employer/admin listings (employers see only their own; administrators see all; maximum 100)
+- `GET /api/jobs/manage?limit=100&offset=0` — paginated authenticated employer/admin listings (page size up to 100; employers see only their own; administrators see all; response includes the total count and administrator review status)
 - `POST /api/jobs/ingest` — administrator-only import using the configured Rwanda/NGO source registry; source failures are isolated
 - `POST /api/jobs/ingest/rwanda-sources` — administrator-only import using the configured Rwanda-focused source registry; returns results and unavailable-source reasons
 - `POST /api/jobs/import-csv` — administrator-only CSV import; matching non-closed jobs with blank descriptions are updated and returned to draft review
 - `POST /api/jobs/publish-all` — administrator-only; publishes only approved, verified, unchanged Rwanda-eligible drafts that meet URL and deadline requirements
+- `POST /api/jobs/:slug/approve` and `POST /api/jobs/:slug/publish` — administrator-only; approve one Rwanda-eligible draft with HTTPS evidence and publish that single approved job
 - `GET /api/auth/me` — current Supabase user and application role
 - `POST /api/jobs` — authenticated employer/admin; employer submissions default to draft
 - `PATCH /api/jobs/:slug` and `DELETE /api/jobs/:slug` — authenticated owner of a draft job or administrator

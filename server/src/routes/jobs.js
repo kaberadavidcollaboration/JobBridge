@@ -11,6 +11,7 @@ import { findMatchingJob } from "../lib/job-deduplication.js";
 import {
   approveJob,
   backfillMissingDescription,
+  publishDraftJob,
   publishAllDraftJobs,
 } from "../lib/job-publishing.js";
 
@@ -68,6 +69,15 @@ const responseColumns = [
     !["external_id", "dedup_hash", "created_by"].includes(column),
   ),
 ];
+const managementColumns = [
+  ...responseColumns,
+  "review_status",
+  "eligibility_status",
+  "approved_at",
+  "rejection_reason",
+];
+const columnsForRole = (role) =>
+  role === "admin" ? managementColumns : responseColumns;
 
 const approvalSensitiveFields = new Set([
   "title",
@@ -456,17 +466,52 @@ router.get(
   requireRole("employer", "admin"),
   async (req, res) => {
     const isAdmin = req.auth.role === "admin";
+    const allowedQuery = new Set(["limit", "offset"]);
+
+    if (Object.keys(req.query).some((key) => !allowedQuery.has(key))) {
+      return res.status(400).json({
+        error: "Unsupported query parameter.",
+      });
+    }
+
+    const limit = Number(req.query.limit ?? 100);
+    const offset = Number(req.query.offset ?? 0);
+
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100 ||
+      !Number.isInteger(offset) ||
+      offset < 0
+    ) {
+      return res.status(400).json({
+        error: "limit must be 1-100 and offset must be a non-negative integer.",
+      });
+    }
+
+    const columns = isAdmin
+      ? managementColumns
+      : responseColumns;
+    const values = isAdmin ? [] : [req.auth.id];
+    const where = isAdmin ? "" : "WHERE created_by = $1";
+    const limitParameter = values.length + 1;
+    const offsetParameter = values.length + 2;
 
     const { rows } = await pool.query(
-      `SELECT ${responseColumns.join(", ")}
+      `SELECT ${columns.join(", ")}, COUNT(*) OVER() AS total_count
        FROM public.jobs
-       ${isAdmin ? "" : "WHERE created_by = $1"}
-       ORDER BY created_at DESC
-       LIMIT 100`,
-      isAdmin ? [] : [req.auth.id],
+       ${where}
+       ORDER BY created_at DESC, id DESC
+       LIMIT $${limitParameter}
+       OFFSET $${offsetParameter}`,
+      [...values, limit, offset],
     );
 
-    return res.json({ jobs: rows });
+    const total = rows.length ? Number(rows[0].total_count) : 0;
+    return res.json({
+      jobs: rows.map(({ total_count: _totalCount, ...job }) => job),
+      pagination: { limit, offset, total },
+    });
   },
 );
 
@@ -729,6 +774,30 @@ router.post(
   },
 );
 
+router.post(
+  "/:slug/publish",
+  authenticate,
+  requireRole("admin"),
+  async (req, res, next) => {
+    try {
+      const job = await publishDraftJob(req.params.slug);
+      return res.json({
+        message: "Job published.",
+        job,
+      });
+    } catch (error) {
+      if (
+        error.message ===
+        "Job not found or it does not meet the publication requirements."
+      ) {
+        return res.status(400).json({ error: error.message });
+      }
+
+      return next(error);
+    }
+  },
+);
+
 // Publish only approved, verified, unchanged Rwanda-eligible jobs.
 router.post(
   "/publish-all",
@@ -823,7 +892,7 @@ router.post(
       const { rows } = await pool.query(
         `INSERT INTO public.jobs (${columns.join(", ")})
          VALUES (${placeholders.join(", ")})
-         RETURNING ${responseColumns.join(", ")}`,
+         RETURNING ${columnsForRole(req.auth.role).join(", ")}`,
         values,
       );
 
@@ -943,7 +1012,7 @@ router.patch(
          SET ${assignments.join(", ")},
              updated_at = NOW()
          WHERE slug = $${values.length}
-         RETURNING ${responseColumns.join(", ")}`,
+         RETURNING ${columnsForRole(req.auth.role).join(", ")}`,
         values,
       );
 

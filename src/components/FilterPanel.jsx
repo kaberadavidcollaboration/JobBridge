@@ -1,7 +1,7 @@
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
   ORGANISATION_TYPES, DATE_POSTED_OPTIONS, CLOSING_DATE_OPTIONS,
-  EXPERIENCE_RANGE_OPTIONS, COUNTRY_OPTIONS,
+  EXPERIENCE_RANGE_OPTIONS,
 } from "../lib/taxonomy.js";
 import MenuIcon from "./MenuIcon.jsx";
 
@@ -9,7 +9,6 @@ export default function FilterPanel({
   onClose,
   onClearFilters,
   locationFilter, setLocationFilter,
-  countryFilter, setCountryFilter,
   organizationFilter, setOrganizationFilter,
   jobFunctionFilter, setJobFunctionFilter,
   sectorFilter, setSectorFilter,
@@ -25,7 +24,6 @@ export default function FilterPanel({
 }) {
   const activeFilters = [];
   if (locationFilter && locationFilter !== "All locations") activeFilters.push(locationFilter);
-  if (countryFilter) activeFilters.push(`Country: ${countryFilter}`);
   if (organizationFilter) activeFilters.push(organizationFilter);
   if (jobFunctionFilter) activeFilters.push(jobFunctionFilter);
   if (sectorFilter) activeFilters.push(sectorFilter);
@@ -44,7 +42,6 @@ export default function FilterPanel({
       return;
     }
     setLocationFilter("All locations");
-    setCountryFilter(null);
     setOrganizationFilter("");
     setJobFunctionFilter("");
     setSectorFilter("");
@@ -66,12 +63,6 @@ export default function FilterPanel({
           <MenuIcon name="close" />
         </button>
       </div>
-
-      <label className="filter-label" htmlFor="country-filter">Country</label>
-      <select id="country-filter" value={countryFilter ?? ""} onChange={(event) => setCountryFilter(event.target.value || null)}>
-        <option value="">All countries</option>
-        {COUNTRY_OPTIONS.map((country) => country.code ? <option key={country.code} value={country.code}>{country.label}</option> : null)}
-      </select>
 
       <label className="filter-label" htmlFor="organization-filter">Organization</label>
       <select id="organization-filter" value={organizationFilter} onChange={(event) => setOrganizationFilter(event.target.value)}>

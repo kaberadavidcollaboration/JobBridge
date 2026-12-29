@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { createJob, deleteJob, generateRwandaCsvFromFeeds, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, updateJob } from "./lib/api.js";
+import { approveManagedJob, createJob, deleteJob, generateRwandaCsvFromFeeds, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, publishManagedJob, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
   ORGANISATION_TYPES, DATE_POSTED_OPTIONS, CLOSING_DATE_OPTIONS,
-  EXPERIENCE_RANGE_OPTIONS, COUNTRY_OPTIONS,
+  EXPERIENCE_RANGE_OPTIONS,
 } from "./lib/taxonomy.js";
 import Header from "./components/Header.jsx";
 import Hero from "./components/Hero.jsx";
@@ -149,8 +149,7 @@ function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isLoggedIn })
           <NavLink to="/sources" title="About" onClick={onMobileClose}><MenuIcon name="sources" /><span className="sidebar-label">About</span></NavLink>
         </nav>
         <div className="sidebar-promo">
-          <MenuIcon name="sparkles" className="sidebar-promo-mark" />
-          <div className="sidebar-label"><strong>Find work that matters</strong><p>Curated public opportunities from organizations worldwide.</p></div>
+          <div className="sidebar-label"><strong>Rwanda job listings</strong><p>Rwanda-based roles and remote jobs open to Rwanda applicants.</p></div>
         </div>
         {isLoggedIn
           ? <SignOutButton className="sidebar-login-link sidebar-signout" onMobileClose={onMobileClose} />
@@ -208,7 +207,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
   const navigate = useNavigate();
   const query = searchParams.get("q") || "";
   const locationParam = searchParams.get("location") || "";
-  const countryParam = searchParams.get("country") || "";
+  const countryParam = searchParams.get("country") === "RW" ? "RW" : "";
 
   // Filter state
   const [locationFilter, setLocationFilter] = useState(locationParam || "All locations");
@@ -255,7 +254,6 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
   const workArrangements = [...new Set(jobs.map((job) => job.work_arrangement).filter(Boolean))].sort();
   const organisationTypes = [...new Set(jobs.map((job) => job.organisation_type).filter(Boolean))].sort();
   const allSkills = [...new Set(jobs.flatMap((job) => job.skills || []).filter(Boolean))].sort();
-  const allCountries = [...new Set(jobs.map((job) => job.country_code).filter(Boolean))].sort();
   const categoryOptions = [...new Set(
     jobs.flatMap((job) => [job.job_function_primary, ...(job.sectors || [])]).filter(Boolean),
   )].slice(0, 8);
@@ -268,16 +266,6 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
     .filter((job) => !isExpired(job))
     .sort((a, b) => new Date(b.posted_at) - new Date(a.posted_at))
     .slice(0, 3);
-  const companyCount = new Set(jobs.map((job) => getOrganizationName(job, "")).filter(Boolean)).size;
-  const today = new Date();
-  const jobsAddedToday = jobs.filter((job) => {
-    const posted = new Date(job.posted_at || "");
-    return !Number.isNaN(posted.getTime()) &&
-      posted.getFullYear() === today.getFullYear() &&
-      posted.getMonth() === today.getMonth() &&
-      posted.getDate() === today.getDate();
-  }).length;
-
   const now = Date.now();
   const visibleJobs = useMemo(() => {
     const search = debouncedHeroSearch.toLowerCase();
@@ -322,8 +310,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
             typeof value === "string" && locationTerms.some((term) => value.toLowerCase().includes(term)),
           );
 
-        const matchesCountry = countryFilter === null
-          || job.country_code === countryFilter;
+        const matchesCountry = countryFilter === null || job.country_code === countryFilter;
 
         return matchesMenu && matchesSearch && matchesSkills && matchesLocation && matchesCountry &&
           (!organizationFilter || job.organization === organizationFilter) &&
@@ -351,20 +338,6 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
       : province;
     const params = new URLSearchParams({ country: "RW", location: place });
     navigate(`/jobs?${params.toString()}`);
-  };
-
-  const applyQuickFilter = (filter) => {
-    if (filter === "Remote") setWorkArrangementFilter("Remote");
-    if (filter === "Kigali") {
-      setHeroLocation("Kigali");
-      setLocationFilter("Kigali");
-    }
-    if (filter === "Internships") setContractFilter("Internship / Traineeship");
-    if (filter === "IT") {
-      setHeroSearch("IT");
-      setDebouncedHeroSearch("IT");
-    }
-    document.querySelector(".results")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const clearFilters = () => {
@@ -408,8 +381,6 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
           const search = params.toString();
           navigate(search ? `/?${search}` : "/");
         }}
-        onQuickFilter={applyQuickFilter}
-        stats={{ jobs: jobs.length, companies: companyCount, addedToday: jobsAddedToday }}
       />
 
       <main className="page-shell">
@@ -441,20 +412,6 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
             </div>
           </section>
         )}
-        <div className="location-strip" aria-label="Filter by country">
-          {COUNTRY_OPTIONS.map((c) => {
-            if (!c.code) return null;
-            return (
-              <button
-                className={`location-pill ${countryFilter === c.code ? "location-pill-active" : ""}`}
-                key={c.code}
-                type="button"
-                onClick={() => setCountryFilter(c.code)}
-                aria-pressed={countryFilter === c.code}
-              >{c.label}</button>
-            );
-          })}
-        </div>
         {!loading && !jobsError && !query && (
           <div className="discovery-sections">
             <JobCollection
@@ -468,8 +425,8 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
             />
             {remoteJobs.length > 0 && (
               <JobCollection
-                eyebrow="WORK FROM ANYWHERE"
-                title="Remote opportunities"
+                eyebrow="REMOTE ROLES OPEN TO RWANDA APPLICANTS"
+                title="Remote opportunities for Rwanda applicants"
                 jobs={remoteJobs}
                 onBrowse={() => {
                   setWorkArrangementFilter("Remote");
@@ -490,8 +447,6 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
               onClearFilters={clearFilters}
               locationFilter={locationFilter}
               setLocationFilter={(value) => startFilterTransition(() => setLocationFilter(value))}
-              countryFilter={countryFilter}
-              setCountryFilter={(value) => startFilterTransition(() => setCountryFilter(value))}
               organizationFilter={organizationFilter}
               setOrganizationFilter={(value) => startFilterTransition(() => setOrganizationFilter(value))}
               jobFunctionFilter={jobFunctionFilter}
@@ -520,7 +475,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
           <section className="results" aria-labelledby="results-title" aria-busy={loading || isMatchingJobs}>
             <div className="results-heading">
               <div>
-                <p className="eyebrow-small">OPPORTUNITIES AROUND THE WORLD</p>
+                <p className="eyebrow-small">RWANDA JOB OPPORTUNITIES</p>
                 <h2 id="results-title">
                   {menuMode === "internships" ? "Internship opportunities" : menuMode === "graduate" ? "Graduate opportunities" : "Find your next role"}
                 </h2>
@@ -574,23 +529,23 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
         <section className="discovery-trust" aria-labelledby="discovery-trust-title">
           <div className="trust-heading">
             <p className="eyebrow-small">HOW JOBBRIDGE WORKS</p>
-            <h2 id="discovery-trust-title">From discovery to application, with less friction</h2>
+            <h2 id="discovery-trust-title">Find a Rwanda role and apply through its official source</h2>
           </div>
           <div className="trust-grid">
             <article>
               <span>01</span>
-              <h3>Discover opportunities</h3>
-              <p>Browse roles from public sources and approved employer submissions.</p>
+              <h3>Search Rwanda roles</h3>
+              <p>Browse jobs based in Rwanda and remote roles open to Rwanda applicants.</p>
             </article>
             <article>
               <span>02</span>
-              <h3>Review clearly</h3>
-              <p>Compare location, role, source, deadline, and available job details in one place.</p>
+              <h3>Check the details</h3>
+              <p>Review the location, deadline, employer, and original listing.</p>
             </article>
             <article>
               <span>03</span>
-              <h3>Apply on the official portal</h3>
-              <p>Continue directly to the employer or source application destination.</p>
+              <h3>Apply directly</h3>
+              <p>Use the employer’s official application link.</p>
             </article>
           </div>
         </section>
@@ -1378,6 +1333,12 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const jobFormRef = useRef(null);
   const [managedSearch, setManagedSearch] = useState("");
   const [managedStatus, setManagedStatus] = useState("all");
+  const [reviewingSlug, setReviewingSlug] = useState("");
+  const [reviewForm, setReviewForm] = useState({
+    eligibilityStatus: "",
+    evidenceUrl: "",
+    evidenceReason: "",
+  });
   const [csvSourceName, setCsvSourceName] = useState("");
   const [rssFeedUrls, setRssFeedUrls] = useState({
     ReliefWeb: "https://reliefweb.int/jobs/rss.xml",
@@ -1417,7 +1378,13 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         setProfileChecked(true);
         if (currentUser.role === "admin" || currentUser.role === "employer") {
           setDashboardStage("Loading your listings");
-          const jobs = await getManagedJobs();
+          const jobs = await getManagedJobs((progress) => {
+            if (!active) return;
+            setDashboardProgress(progress);
+            if (progress.total !== null) {
+              setDashboardStage(`Loading managed listings (${progress.loaded}/${progress.total})`);
+            }
+          });
           if (active) setManagedJobs(jobs);
           if (active) setDashboardProgress({ progress: 100, loaded: jobs.length, total: jobs.length });
         }
@@ -1496,7 +1463,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         ...(form.city?.trim() ? { city: form.city.trim() } : {}),
         ...(form.duty_station?.trim() ? { duty_station: form.duty_station.trim() } : {}),
         ...(form.currency?.trim() ? { currency: form.currency.trim() } : {}),
-        ...(isAdmin ? { status: form.status } : {}),
+        ...(isAdmin && form.status !== "active" ? { status: form.status } : {}),
       };
       const { job } = editingSlug
         ? await updateJob(editingSlug, payload)
@@ -1661,6 +1628,84 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     } finally {
       endAction();
     }
+  };
+
+  const refreshManagedJobs = async () => {
+    try {
+      setManagedJobs(await getManagedJobs());
+      setDashboardError("");
+      setRetryAction(null);
+    } catch (error) {
+      setDashboardError(error.message);
+      setRetryAction(() => refreshManagedJobs);
+    }
+  };
+
+  const handleReviewAndPublish = async (event, job) => {
+    event?.preventDefault();
+    if (actionLockRef.current || !window.confirm(`Approve and publish "${job.title}"? It will become publicly visible.`)) return;
+    if (!beginAction(`review-publish:${job.slug}`)) return;
+    setDashboardError("");
+    setFormError("");
+    setNotice("");
+    setRetryAction(null);
+    try {
+      await approveManagedJob(job.slug, reviewForm.eligibilityStatus, {
+        sourceUrl: reviewForm.evidenceUrl,
+        reason: reviewForm.evidenceReason,
+      });
+      const result = await publishManagedJob(job.slug);
+      setManagedJobs((current) => current.map((item) => item.slug === job.slug
+        ? {
+          ...item,
+          status: result.job.status,
+          review_status: "approved",
+          eligibility_status: reviewForm.eligibilityStatus,
+        }
+        : item));
+      setReviewingSlug("");
+      setNotice(`"${job.title}" was approved and published.`);
+    } catch (error) {
+      setDashboardError(error.message);
+      setRetryAction(() => refreshManagedJobs);
+    } finally {
+      endAction();
+    }
+  };
+
+  const handlePublishOne = async (job) => {
+    if (actionLockRef.current || !window.confirm(`Publish "${job.title}"? It will become publicly visible.`)) return;
+    if (!beginAction(`publish:${job.slug}`)) return;
+    setDashboardError("");
+    setNotice("");
+    setRetryAction(null);
+    try {
+      const result = await publishManagedJob(job.slug);
+      setManagedJobs((current) => current.map((item) => item.slug === job.slug
+        ? { ...item, status: result.job.status }
+        : item));
+      setNotice(`"${job.title}" was published.`);
+    } catch (error) {
+      setDashboardError(error.message);
+      setRetryAction(() => refreshManagedJobs);
+    } finally {
+      endAction();
+    }
+  };
+
+  const openReviewForm = (job) => {
+    setReviewingSlug(job.slug);
+    setReviewForm({
+      eligibilityStatus: job.eligibility_status === "rwanda_eligible"
+        ? "rwanda_eligible"
+        : job.eligibility_status === "rwanda_based"
+          ? "rwanda_based"
+          : "",
+      evidenceUrl: job.source_url || "",
+      evidenceReason: "",
+    });
+    setDashboardError("");
+    setNotice("");
   };
 
   if (loading) {
@@ -1917,7 +1962,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
             <label>Status
               <select name="status" value={form.status} onChange={updateForm}>
                 <option value="draft">Draft</option>
-                <option value="active">Active</option>
+                {form.status === "active" && <option value="active" disabled>Active (published)</option>}
                 <option value="closed">Closed</option>
               </select>
             </label>
@@ -1971,7 +2016,14 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
                   <h3>{job.title}</h3>
                   <p>{job.organization} | {job.location}</p>
                 </div>
-                <span className={`dashboard-status dashboard-status-${job.status}`}>{job.status}</span>
+                <div className="dashboard-job-statuses">
+                  <span className={`dashboard-status dashboard-status-${job.status}`}>{job.status}</span>
+                  {isAdmin && job.status === "draft" && (
+                    <span className={`dashboard-review-status dashboard-review-${job.review_status || "pending"}`}>
+                      {job.review_status === "approved" ? "Approved" : "Needs review"}
+                    </span>
+                  )}
+                </div>
                 <div className="dashboard-job-actions">
                   {canEditJob(job) && <button className="text-link dashboard-row-action" type="button" disabled={isBusy} onClick={() => {
                     setForm(jobToForm(job));
@@ -1984,8 +2036,54 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
                     aria-label={`Delete job listing: ${job.title}`} onClick={() => handleDelete(job)}>
                     <><MenuIcon name="trash" />Delete listing</>
                   </LoadingButton>}
+                  {isAdmin && job.status === "draft" && job.review_status === "approved" && (
+                    <LoadingButton className="text-link dashboard-row-action" type="button"
+                      busy={activeAction === `publish:${job.slug}`} busyLabel="Publishing…" disabled={isBusy}
+                      onClick={() => handlePublishOne(job)}>
+                      <><MenuIcon name="send" />Publish this job</>
+                    </LoadingButton>
+                  )}
+                  {isAdmin && job.status === "draft" && job.review_status !== "approved" && (
+                    <button className="text-link dashboard-row-action" type="button" disabled={isBusy}
+                      onClick={() => openReviewForm(job)}>
+                      <><MenuIcon name="check-circle" />Review &amp; publish</>
+                    </button>
+                  )}
                   {!canEditJob(job) && <span className="dashboard-readonly">Only draft listings can be changed.</span>}
                 </div>
+                {isAdmin && reviewingSlug === job.slug && job.status === "draft" && (
+                  <form className="dashboard-approval-form" onSubmit={(event) => handleReviewAndPublish(event, job)}>
+                    <p>Confirm this job is available to Rwanda-based applicants, then provide the HTTPS evidence source.</p>
+                    <label>
+                      Rwanda eligibility
+                      <select required value={reviewForm.eligibilityStatus}
+                        onChange={(event) => setReviewForm((current) => ({ ...current, eligibilityStatus: event.target.value }))}>
+                        <option value="">Select eligibility</option>
+                        <option value="rwanda_based">Based in Rwanda</option>
+                        <option value="rwanda_eligible">Rwanda applicants eligible</option>
+                      </select>
+                    </label>
+                    <label>
+                      Evidence URL
+                      <input type="url" pattern="https://.*" required value={reviewForm.evidenceUrl}
+                        onChange={(event) => setReviewForm((current) => ({ ...current, evidenceUrl: event.target.value }))}
+                        placeholder="https://…" />
+                    </label>
+                    <label className="dashboard-approval-reason">
+                      Why this listing is Rwanda-eligible
+                      <textarea required maxLength={1000} rows={2} value={reviewForm.evidenceReason}
+                        onChange={(event) => setReviewForm((current) => ({ ...current, evidenceReason: event.target.value }))} />
+                    </label>
+                    <div className="dashboard-approval-actions">
+                      <LoadingButton className="button button-primary dashboard-button" type="submit"
+                        busy={activeAction === `review-publish:${job.slug}`} busyLabel="Approving and publishing…" disabled={isBusy}>
+                        <><MenuIcon name="send" />Approve &amp; publish</>
+                      </LoadingButton>
+                      <button className="button button-secondary dashboard-button" type="button" disabled={isBusy}
+                        onClick={() => setReviewingSlug("")}>Cancel</button>
+                    </div>
+                  </form>
+                )}
               </article>
             ))}
           </div>
