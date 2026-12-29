@@ -108,7 +108,7 @@ button, select { cursor: pointer; }
 .sidebar-nav .menu-icon { width: 18px; height: 18px; flex-basis: 18px; }
 .sidebar-label { overflow: hidden; white-space: nowrap; }
 .sidebar-promo { display: flex; gap: 10px; align-items: flex-start; margin-top: auto; margin-bottom: 12px; padding: 12px 10px; border: 1px solid var(--blue-border); border-radius: 8px; background: var(--blue-tint); }
-.sidebar-promo-mark { width: 17px; height: 17px; flex: 0 0 17px; color: var(--blue); }
+
 .sidebar-promo strong { font-size: 10px; }
 .sidebar-promo p { color: var(--body); font-size: 9px; line-height: 1.45; margin: 4px 0 0; }
 .sidebar-login-link { min-height: 42px; display: flex; align-items: center; gap: 11px; padding: 0 10px; border-top: 1px solid var(--border); color: var(--body); font-size: 12px; font-weight: 600; }
@@ -130,13 +130,11 @@ button, select { cursor: pointer; }
 .sidebar-overlay { display: none; }
 .hero { border-bottom: 1px solid rgba(148,163,184,.14); background: #10243e; color: #fff; }
 .hero-inner { width: min(1160px, calc(100% - 48px)); margin: auto; padding: 52px 0 48px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 560px); align-items: end; gap: 42px; }
-.eyebrow, .eyebrow-small { color: var(--blue); font-size: 10px; line-height: 1.4; font-weight: 700; letter-spacing: 1.35px; margin: 0; }
-.eyebrow-star { width: 13px; height: 13px; flex-basis: 13px; color: var(--amber); margin-right: 5px; vertical-align: -2px; }
+.eyebrow-small { color: var(--blue); font-size: 10px; line-height: 1.4; font-weight: 700; letter-spacing: 1.35px; margin: 0; }
 h1, h2, h3, p { margin-top: 0; }
-.hero h1 { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #fff; font-size: clamp(38px, 4.5vw, 58px); letter-spacing: -2.8px; line-height: 1.02; margin: 16px 0 14px; }
+.hero h1 { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #fff; font-size: clamp(38px, 4.5vw, 58px); letter-spacing: -2.8px; line-height: 1.02; margin: 0 0 14px; }
 .hero h1 span { color: #93c5fd; }
 .hero-copy { max-width: 520px; color: #bec9d8; font-size: 15px; line-height: 1.65; margin-bottom: 0; }
-.hero .eyebrow { color: #93c5fd; }
 .hero-search { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(150px, .8fr) auto; align-items: end; padding: 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 12px; background: #fff; box-shadow: 0 18px 48px rgba(4,12,24,.22); }
 .hero-search-field { min-width: 0; display: grid; gap: 5px; padding: 7px 12px; border-right: 1px solid #e5eaf1; }
 .hero-search-field > span { color: #64748b; font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .7px; }
@@ -157,10 +155,6 @@ h1, h2, h3, p { margin-top: 0; }
 .job-browse-link { min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--body); font-size: 11.5px; font-weight: 650; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease; }
 .job-browse-link:hover, .job-browse-link-active { border-color: var(--blue-border); background: var(--blue-tint); color: var(--blue); transform: translateY(-1px); }
 .job-browse-link .menu-icon { width: 16px; height: 16px; flex-basis: 16px; }
-.location-strip { display: flex; gap: 9px; padding: 23px 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
-.location-pill { border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; background: var(--surface); color: var(--body); font-size: 12px; white-space: nowrap; transition: .15s ease; }
-.location-pill:hover { border-color: var(--blue-border); background: var(--surface-muted); }
-.location-pill-active { border-color: var(--blue-border); background: var(--blue-tint); color: var(--blue); font-weight: 600; }
 .category-discovery { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: end; gap: 28px; padding: 28px 0 8px; }
 .category-heading h2 { color: var(--navy); font-size: 18px; letter-spacing: -.35px; margin: 7px 0 0; }
 .category-list { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; scrollbar-width: thin; }
@@ -719,8 +713,6 @@ h1, h2, h3, p { margin-top: 0; }
 }
 
 @media (max-width: 390px) {
-  .location-strip { gap: 6px; }
-  .location-pill { padding: 7px 10px; font-size: 10px; }
   .sort-control { gap: 5px; font-size: 10px; }
   .sort-control select { padding-right: 16px; font-size: 10px; }
   .job-card-footer { align-items: flex-start; }

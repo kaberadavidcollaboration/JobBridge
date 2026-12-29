@@ -37,7 +37,7 @@ export default function MapPage({ jobs = [], loading = false, jobsError = "", on
         <div>
           <p className="eyebrow-small">JOBS IN RWANDA</p>
           <h1>Rwanda Job Map</h1>
-          <p className="map-welcome">Hello Rwanda 🇷🇼 — discover opportunities near you</p>
+          <p className="map-welcome">Explore opportunities by location across Rwanda</p>
           <p className="map-subtitle">
             {rwandaJobs.length} opportunity{rwandaJobs.length !== 1 ? "s" : ""} mapped across Rwanda
           </p>

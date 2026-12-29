@@ -115,14 +115,3 @@ export const EXPERIENCE_RANGE_OPTIONS = [
   { label: "10+ years", value: "10" },
   { label: "Not specified", value: "any" },
 ];
-
-export const COUNTRY_OPTIONS = [
-  { label: "Rwanda", code: "RW" },
-  { label: "Kenya", code: "KE" },
-  { label: "Uganda", code: "UG" },
-  { label: "Tanzania", code: "TZ" },
-  { label: "Ethiopia", code: "ET" },
-  { label: "Nigeria", code: "NG" },
-  { label: "South Africa", code: "ZA" },
-  { label: "Global / Any", code: null },
-];
