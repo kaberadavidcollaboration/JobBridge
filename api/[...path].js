@@ -10,6 +10,28 @@ const requiredApiEnvironment = [
   ],
 ];
 
+export function stripVercelRoutePath(req) {
+  const query = req.query;
+  if (!query || !Object.hasOwn(query, "path")) return;
+
+  const routePath = Array.isArray(query.path) ? query.path : [query.path];
+  const requestPath = String(req.url || "")
+    .split("?", 1)[0]
+    .replace(/^\/api\/?/, "")
+    .split("/")
+    .filter(Boolean);
+  if (routePath.map(String).join("/") !== requestPath.join("/")) return;
+
+  const sanitizedQuery = { ...query };
+  delete sanitizedQuery.path;
+  Object.defineProperty(req, "query", {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: sanitizedQuery,
+  });
+}
+
 export default async function handler(req, res) {
   const missing = requiredApiEnvironment
     .filter(([, value]) => !value)
@@ -26,6 +48,7 @@ export default async function handler(req, res) {
       appPromise = import("../server/src/app.js");
     }
     const { default: app } = await appPromise;
+    stripVercelRoutePath(req);
     return app(req, res);
   } catch (error) {
     console.error("Vercel API initialization failed.", error);
