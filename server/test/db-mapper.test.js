@@ -32,6 +32,7 @@ test("maps a valid Rwanda job to database columns", () => {
   assert.equal(row.organization, "Example Organization");
   assert.equal(row.country_code, "RW");
   assert.equal(row.city, "Kigali");
+  assert.equal(row.category, "General");
   assert.equal(row.deadline_at, "2027-01-15T23:59:00.000Z");
   assert.equal(row.source_url, validJob.originalUrl);
   assert.equal(row.official_apply_url, validJob.officialApplyUrl);
@@ -44,6 +45,28 @@ test("maps a valid Rwanda job to database columns", () => {
     validJob.rawSourcePayload,
   );
   assert.ok(row.last_synced_at);
+});
+
+test("stores source-provided categories and keeps them in the raw payload", () => {
+  const job = {
+    ...validJob,
+    categories: ["Health", "Nutrition"],
+  };
+
+  const row = toDatabaseRow(job);
+
+  assert.equal(row.category, "Health");
+  assert.deepEqual(row.raw_source_payload.sourceCategories, job.categories);
+});
+
+test("prefers an explicit category over source category tags", () => {
+  const row = toDatabaseRow({
+    ...validJob,
+    category: "Public Health",
+    categories: ["Health", "Nutrition"],
+  });
+
+  assert.equal(row.category, "Public Health");
 });
 
 test("keeps the application URL empty instead of using the listing URL", () => {

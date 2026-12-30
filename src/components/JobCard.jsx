@@ -91,6 +91,9 @@ export default function JobCard({ job }) {
         <span><MenuIcon name="calendar" /> Posted {formatRelativeDate(job.posted_at)}</span>
       </div>
       <div className="job-tags">
+        {job.category && job.category !== "General" && job.category !== job.job_function_primary && !(job.sectors || []).includes(job.category) && (
+          <span className="job-tag">{job.category}</span>
+        )}
         {job.job_function_primary && <span className="job-tag">{job.job_function_primary}</span>}
         {(Array.isArray(job.sectors) && job.sectors[0]) && <span className="job-tag">{job.sectors[0]}</span>}
         {job.seniority_level && <span className="job-tag">{job.seniority_level}</span>}

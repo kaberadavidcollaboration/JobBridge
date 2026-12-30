@@ -30,6 +30,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.1.0",
     "pg": "^8.16.3",
-    "rss-parser": "^3.13.0"
+    "rss-parser": "^3.13.0",
+    "undici": "^6.21.3"
   }
 }
