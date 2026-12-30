@@ -16,9 +16,10 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port.");
 }
 
-const [{ default: app }, { pool }] = await Promise.all([
+const [{ default: app }, { pool }, { closeSupabaseProxy }] = await Promise.all([
   import("./app.js"),
   import("./lib/db.js"),
+  import("./lib/supabase.js"),
 ]);
 
 const server = app.listen(port, () => {
@@ -27,7 +28,7 @@ const server = app.listen(port, () => {
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     server.close(async () => {
-      await pool.end();
+      await Promise.all([pool.end(), closeSupabaseProxy()]);
       process.exit(0);
     });
   });

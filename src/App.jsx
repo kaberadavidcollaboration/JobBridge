@@ -33,13 +33,15 @@ const RWANDA_PROVINCE_TERMS = {
 function summarizeCsvRowErrors(results) {
   const groupedErrors = new Map();
   for (const result of results) {
-    if (result.imported || result.updated || !result.error) continue;
-    const rows = groupedErrors.get(result.error) || [];
+    if (result.fileError || result.imported || result.updated || !result.error) continue;
+    const key = JSON.stringify([result.fileName || "", result.error]);
+    const rows = groupedErrors.get(key) || [];
     rows.push(result.row);
-    groupedErrors.set(result.error, rows);
+    groupedErrors.set(key, rows);
   }
 
-  return [...groupedErrors.entries()].map(([error, rows]) => {
+  return [...groupedErrors.entries()].map(([key, rows]) => {
+    const [fileName, error] = JSON.parse(key);
     const ranges = [];
     let start = rows[0];
     let end = rows[0];
@@ -53,41 +55,47 @@ function summarizeCsvRowErrors(results) {
       }
     }
     ranges.push(start === end ? `${start}` : `${start}-${end}`);
-    return `${rows.length} row${rows.length === 1 ? "" : "s"} need attention (CSV row${rows.length === 1 ? "" : "s"} ${ranges.join(", ")}): ${error}`;
+    return `${fileName ? `${fileName}: ` : ""}${rows.length} row${rows.length === 1 ? "" : "s"} need attention (CSV row${rows.length === 1 ? "" : "s"} ${ranges.join(", ")}): ${error}`;
   }).join(" | ");
 }
 
 function summarizeCsvReview(results) {
   const groupedReasons = new Map();
   for (const result of results) {
+    if (result.fileError) continue;
     if (!result.reviewRequired) continue;
     for (const reason of result.reviewReasons || []) {
-      const rows = groupedReasons.get(reason) || [];
+      const key = JSON.stringify([result.fileName || "", reason]);
+      const rows = groupedReasons.get(key) || [];
       rows.push(result.row);
-      groupedReasons.set(reason, rows);
+      groupedReasons.set(key, rows);
     }
   }
 
-  return [...groupedReasons.entries()].map(([reason, rows]) => {
+  return [...groupedReasons.entries()].map(([key, rows]) => {
+    const [fileName, reason] = JSON.parse(key);
     const rowList = rows.slice(0, 8).join(", ");
     const suffix = rows.length > 8 ? `, and ${rows.length - 8} more` : "";
-    return `${reason} (CSV row${rows.length === 1 ? "" : "s"} ${rowList}${suffix})`;
+    return `${fileName ? `${fileName}: ` : ""}${reason} (CSV row${rows.length === 1 ? "" : "s"} ${rowList}${suffix})`;
   }).join("; ");
 }
 
 function summarizeCsvEligibility(results) {
   const groupedEvidence = new Map();
   for (const result of results) {
+    if (result.fileError) continue;
     if ((!result.imported && !result.updated) || !result.eligibilityReason) continue;
-    const rows = groupedEvidence.get(result.eligibilityReason) || [];
+    const key = JSON.stringify([result.fileName || "", result.eligibilityReason]);
+    const rows = groupedEvidence.get(key) || [];
     rows.push(result.row);
-    groupedEvidence.set(result.eligibilityReason, rows);
+    groupedEvidence.set(key, rows);
   }
 
-  return [...groupedEvidence.entries()].map(([reason, rows]) => {
+  return [...groupedEvidence.entries()].map(([key, rows]) => {
+    const [fileName, reason] = JSON.parse(key);
     const rowList = rows.slice(0, 8).join(", ");
     const suffix = rows.length > 8 ? `, and ${rows.length - 8} more` : "";
-    return `${rows.length} row${rows.length === 1 ? "" : "s"} matched: ${reason} (CSV row${rows.length === 1 ? "" : "s"} ${rowList}${suffix})`;
+    return `${fileName ? `${fileName}: ` : ""}${rows.length} row${rows.length === 1 ? "" : "s"} matched: ${reason} (CSV row${rows.length === 1 ? "" : "s"} ${rowList}${suffix})`;
   }).join("; ");
 }
 
@@ -213,6 +221,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
   const [locationFilter, setLocationFilter] = useState(locationParam || "All locations");
   const [countryFilter, setCountryFilter] = useState(countryParam || null);
   const [organizationFilter, setOrganizationFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [jobFunctionFilter, setJobFunctionFilter] = useState("");
   const [sectorFilter, setSectorFilter] = useState("");
   const [seniorityFilter, setSeniorityFilter] = useState("");
@@ -247,6 +256,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
 
   // Derived filter lists from jobs
   const organizations = [...new Set(jobs.map((job) => getOrganizationName(job, "")).filter(Boolean))].sort();
+  const categories = [...new Set(jobs.map((job) => job.category).filter(Boolean))].sort();
   const jobFunctions = [...new Set(jobs.map((job) => job.job_function_primary).filter(Boolean))].sort();
   const allSectors = [...new Set(jobs.flatMap((job) => job.sectors || []).filter(Boolean))].sort();
   const seniorityLevels = [...new Set(jobs.map((job) => job.seniority_level).filter(Boolean))].sort();
@@ -314,6 +324,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
 
         return matchesMenu && matchesSearch && matchesSkills && matchesLocation && matchesCountry &&
           (!organizationFilter || job.organization === organizationFilter) &&
+          (!categoryFilter || job.category === categoryFilter) &&
           (!jobFunctionFilter || job.job_function_primary === jobFunctionFilter) &&
           (!sectorFilter || (job.sectors || []).includes(sectorFilter)) &&
           (!seniorityFilter || job.seniority_level === seniorityFilter) &&
@@ -327,7 +338,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
       .sort((a, b) => sort === "closing"
         ? new Date(a.deadline_at || "9999-12-31") - new Date(b.deadline_at || "9999-12-31")
         : new Date(b.posted_at) - new Date(a.posted_at));
-  }, [jobs, query, locationFilter, countryFilter, organizationFilter, jobFunctionFilter,
+  }, [jobs, query, locationFilter, countryFilter, organizationFilter, categoryFilter, jobFunctionFilter,
     sectorFilter, seniorityFilter, contractFilter, workArrangementFilter, organisationTypeFilter, debouncedHeroSearch,
     datePostedFilter, closingDateFilter, experienceFilter, skillsFilter, sort, menuMode]);
   const isSearching = heroSearch.trim() !== debouncedHeroSearch;
@@ -345,6 +356,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
       setLocationFilter("All locations");
       setCountryFilter(null);
       setOrganizationFilter("");
+      setCategoryFilter("");
       setJobFunctionFilter("");
       setSectorFilter("");
       setSeniorityFilter("");
@@ -449,6 +461,9 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
               setLocationFilter={(value) => startFilterTransition(() => setLocationFilter(value))}
               organizationFilter={organizationFilter}
               setOrganizationFilter={(value) => startFilterTransition(() => setOrganizationFilter(value))}
+              categoryFilter={categoryFilter}
+              setCategoryFilter={(value) => startFilterTransition(() => setCategoryFilter(value))}
+              categories={categories}
               jobFunctionFilter={jobFunctionFilter}
               setJobFunctionFilter={(value) => startFilterTransition(() => setJobFunctionFilter(value))}
               sectorFilter={sectorFilter}
@@ -1502,52 +1517,97 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     }
   };
 
-  const importCsvFile = async (file) => {
-    if (!file || !beginAction("import-csv")) return;
+  const importCsvFiles = async (files) => {
+    if (!files.length || !beginAction("import-csv")) return;
     setDashboardError("");
     setFormError("");
     setNotice("");
     setCsvImportReport([]);
     setRetryAction(null);
-    setCsvUploadProgress({ stage: "reading", progress: null, loaded: 0, total: null });
-
-    let importCompleted = false;
+    const report = [];
+    const fileErrors = [];
+    const totals = { imported: 0, updated: 0, skipped: 0, failed: 0 };
     try {
-      const csv = await file.text();
-      setCsvUploadProgress({ stage: "uploading", progress: null, loaded: 0, total: null });
-      const result = await importJobsFromCsv(csv, csvSourceName, (progress) => {
-        const processing = progress.progress === 100;
-        setCsvUploadProgress({
+      for (const [index, file] of files.entries()) {
+        const fileProgress = (progress) => ({
           ...progress,
-          progress: processing ? null : progress.progress,
-          stage: processing ? "processing" : "uploading",
+          fileName: file.name,
+          fileIndex: index + 1,
+          fileCount: files.length,
         });
-      });
-      importCompleted = true;
-      setCsvUploadProgress((current) => ({ ...current, stage: "refreshing", progress: null }));
-      setCsvImportReport(result.results);
+        if (!file.name.toLowerCase().endsWith(".csv")) {
+          const error = "Only CSV files can be inspected.";
+          fileErrors.push(`${file.name}: ${error}`);
+          report.push({ fileName: file.name, fileError: true, title: file.name, error });
+          continue;
+        }
+
+        try {
+          setCsvUploadProgress(fileProgress({
+            stage: "reading",
+            progress: null,
+            loaded: 0,
+            total: null,
+          }));
+          const csv = await file.text();
+          setCsvUploadProgress(fileProgress({
+            stage: "uploading",
+            progress: null,
+            loaded: 0,
+            total: null,
+          }));
+          const result = await importJobsFromCsv(csv, csvSourceName, (progress) => {
+            const processing = progress.progress === 100;
+            setCsvUploadProgress(fileProgress({
+              ...progress,
+              progress: processing ? null : progress.progress,
+              stage: processing ? "processing" : "uploading",
+            }));
+          });
+          totals.imported += result.imported;
+          totals.updated += result.updated;
+          totals.skipped += result.skipped;
+          totals.failed += result.failed;
+          report.push(...result.results.map((row) => ({ ...row, fileName: file.name })));
+        } catch (error) {
+          fileErrors.push(`${file.name}: ${error.message}`);
+          report.push({
+            fileName: file.name,
+            fileError: true,
+            title: file.name,
+            error: error.message,
+          });
+        }
+      }
+
+      setCsvUploadProgress((current) => ({
+        ...current,
+        stage: "refreshing",
+        progress: null,
+      }));
+      setCsvImportReport(report);
       setManagedJobs(await getManagedJobs());
-      const eligibilitySummary = summarizeCsvEligibility(result.results);
+      const eligibilitySummary = summarizeCsvEligibility(report);
       const eligibilityNotice = eligibilitySummary ? ` ${eligibilitySummary}.` : "";
-      const reviewSummary = summarizeCsvReview(result.results);
+      const reviewSummary = summarizeCsvReview(report);
       const reviewNotice = reviewSummary
         ? ` Draft checks before approval: ${reviewSummary}.`
         : "";
-      setNotice(`CSV import complete: ${result.imported} Rwanda-matched draft${result.imported === 1 ? "" : "s"} saved, ${result.updated} existing listings updated for review, ${result.skipped} non-Rwanda or unconfirmed rows skipped, ${result.failed} failed.${eligibilityNotice}${reviewNotice}`);
-      const failureSummary = summarizeCsvRowErrors(result.results);
+      const fileCount = files.length;
+      setNotice(`${fileCount} CSV file${fileCount === 1 ? "" : "s"} checked: ${totals.imported} Rwanda-matched draft${totals.imported === 1 ? "" : "s"} saved, ${totals.updated} existing listings updated for review, ${totals.skipped} non-Rwanda or unconfirmed rows skipped, ${totals.failed} rows failed.${eligibilityNotice}${reviewNotice}`);
+      const rowErrorSummary = summarizeCsvRowErrors(report);
+      const failureSummary = [...fileErrors, rowErrorSummary].filter(Boolean).join(" | ");
       if (failureSummary) setDashboardError(failureSummary);
     } catch (error) {
       setDashboardError(error.message);
-      setRetryAction(() => importCompleted
-        ? async () => {
-          try {
-            setManagedJobs(await getManagedJobs());
-            setDashboardError("");
-          } catch (refreshError) {
-            setDashboardError(refreshError.message);
-          }
+      setRetryAction(() => async () => {
+        try {
+          setManagedJobs(await getManagedJobs());
+          setDashboardError("");
+        } catch (refreshError) {
+          setDashboardError(refreshError.message);
         }
-        : () => importCsvFile(file));
+      });
     } finally {
       setCsvUploadProgress(null);
       endAction();
@@ -1555,9 +1615,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   };
 
   const handleImportCsv = (event) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files || []);
     event.target.value = "";
-    return importCsvFile(file);
+    return importCsvFiles(files);
   };
 
   const handleGenerateCsvFromFeeds = async () => {
@@ -1788,14 +1848,15 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               className="visually-hidden"
               type="file"
               accept=".csv,text/csv"
-              aria-label="Choose a jobs CSV file"
+              multiple
+              aria-label="Choose one or more jobs CSV files"
               onChange={handleImportCsv}
               disabled={isBusy}
             />
             <LoadingButton className="button button-secondary dashboard-button" type="button"
               onClick={() => csvInputRef.current?.click()} busy={activeAction === "import-csv"}
-              busyLabel="Importing jobs…" disabled={isBusy}>
-              <><MenuIcon name="download" />Import jobs from CSV</>
+              busyLabel="Checking CSV files…" disabled={isBusy}>
+              <><MenuIcon name="download" />Inspect and import CSV files</>
             </LoadingButton>
             {activeAction === "import-csv" && csvUploadProgress && (
               <LoadProgress
@@ -1803,7 +1864,9 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
                 total={csvUploadProgress.total}
                 progress={["processing", "refreshing"].includes(csvUploadProgress.stage) ? null : csvUploadProgress.progress}
                 unit="bytes"
-                label={csvUploadProgress.stage === "reading" ? "Reading CSV file" : csvUploadProgress.stage === "processing" ? "Validating CSV rows" : csvUploadProgress.stage === "refreshing" ? "Updating your listings" : "Uploading CSV"}
+                label={csvUploadProgress.fileName
+                  ? `File ${csvUploadProgress.fileIndex} of ${csvUploadProgress.fileCount}: ${csvUploadProgress.stage === "reading" ? "Reading" : csvUploadProgress.stage === "processing" ? "Checking rows" : csvUploadProgress.stage === "refreshing" ? "Updating listings" : "Uploading"} ${csvUploadProgress.fileName}`
+                  : "Updating your listings"}
                 steps={[
                   { label: "Read the selected CSV", complete: csvUploadProgress.stage !== "reading" },
                   { label: "Upload file bytes", complete: ["processing", "refreshing"].includes(csvUploadProgress.stage) },
@@ -1852,7 +1915,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               <><MenuIcon name="send" />Publish all approved jobs</>
             </LoadingButton>
             {activeAction === "publish" && <LoadProgress label="Publishing approved jobs" steps={[{ label: "Validate approved listings", complete: false }, { label: "Publish eligible jobs", complete: false }]} />}
-            <p className="dashboard-ingest-help">CSV rows are checked individually for Rwanda evidence. Supported provider URLs (including Impactpool scraper start URLs) can identify the source automatically; otherwise choose a provider above. Accepted rows are saved as drafts, and missing direct listing or application links are flagged for review before approval. Up to 100 rows per CSV.</p>
+            <p className="dashboard-ingest-help">Choose multiple CSV files to check them one by one. Rows are checked for Rwanda evidence and supported providers. Accepted jobs are saved as drafts—not published—and missing listing or application links are flagged for review. Up to 100 rows per file.</p>
             <a
               className="text-link dashboard-ingest-help"
               href={`data:text/csv;charset=utf-8,${encodeURIComponent("\uFEFFtitle,organization,location,application_url,source_url,source,country code,description\r\n")}`}
@@ -1875,14 +1938,18 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         <section className="csv-import-report" aria-labelledby="csv-import-report-title">
           <div className="csv-import-report-heading">
             <div>
-              <p className="eyebrow-small">AUTOMATED ROW CHECK</p>
-              <h2 id="csv-import-report-title">CSV import review</h2>
+              <p className="eyebrow-small">AUTOMATED FILE AND ROW CHECK</p>
+              <h2 id="csv-import-report-title">CSV inspection report</h2>
             </div>
-            <span>{csvImportReport.length} row{csvImportReport.length === 1 ? "" : "s"} checked</span>
+            <span>
+              {new Set(csvImportReport.map((row) => row.fileName)).size} file
+              {new Set(csvImportReport.map((row) => row.fileName)).size === 1 ? "" : "s"} ·{" "}
+              {csvImportReport.filter((row) => !row.fileError).length} rows checked
+            </span>
           </div>
           <ol className="csv-import-report-list">
             {csvImportReport.map((row) => {
-              const status = row.imported
+              const status = row.fileError ? "failed" : row.imported
                 ? row.reviewRequired ? "review" : "draft"
                 : row.updated ? "updated" : row.skipped ? "skipped" : "failed";
               const statusLabel = {
@@ -1900,9 +1967,11 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               ].filter(Boolean);
 
               return (
-                <li className={`csv-import-report-row csv-import-report-${status}`} key={row.row}>
+                <li className={`csv-import-report-row csv-import-report-${status}`} key={`${row.fileName}-${row.fileError ? "file" : row.row}`}>
                   <div className="csv-import-report-main">
-                    <span className="csv-import-report-row-number">Row {row.row}</span>
+                    <span className="csv-import-report-row-number">
+                      {row.fileError ? row.fileName : `${row.fileName} · row ${row.row}`}
+                    </span>
                     <strong>{row.title || `CSV row ${row.row}`}</strong>
                     <span className="csv-import-report-status">{statusLabel}</span>
                   </div>

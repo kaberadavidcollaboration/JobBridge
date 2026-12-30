@@ -1,5 +1,6 @@
 import { pool } from "../lib/db.js";
 import { supabase } from "../lib/supabase.js";
+import { isInvalidAccessTokenError } from "../lib/supabase-auth-error.js";
 
 export async function authenticate(req, res, next) {
   const match = /^Bearer\s+([^\s]+)$/i.exec(req.get("authorization") || "");
@@ -9,7 +10,7 @@ export async function authenticate(req, res, next) {
 
   try {
     const { data: { user }, error } = await supabase.auth.getUser(match[1]);
-    if (error && error.status !== 400 && error.status !== 401) {
+    if (error && !isInvalidAccessTokenError(error)) {
       console.error("Supabase access-token verification failed.", {
         code: error.code || null,
         status: error.status || null,

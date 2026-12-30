@@ -89,6 +89,10 @@ export function toDatabaseRow(job) {
 
   const description = String(job.description || "").trim();
   const company = String(job.company || "").trim();
+  const category = [
+    job.category,
+    ...(Array.isArray(job.categories) ? job.categories : []),
+  ].find((value) => typeof value === "string" && value.trim())?.trim() || "General";
   const eligibility = assessRwandaEligibility(job);
   const eligibleForAutoPublication = [
     "rwanda_based",
@@ -118,7 +122,7 @@ export function toDatabaseRow(job) {
       : "Not specified",
 
     contract_type: "Not specified",
-    category: "General",
+    category,
 
     posted_at: postedAtValue,
     deadline_at: deadlineAt ? deadlineAt.toISOString() : null,
@@ -156,6 +160,7 @@ export function toDatabaseRow(job) {
       applicationLinkCandidates: Array.isArray(job.applicationLinkCandidates)
         ? job.applicationLinkCandidates
         : [],
+      sourceCategories: Array.isArray(job.categories) ? job.categories : [],
       sourcePayload: job.rawSourcePayload || null,
     },
   };

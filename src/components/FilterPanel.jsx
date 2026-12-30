@@ -10,6 +10,7 @@ export default function FilterPanel({
   onClearFilters,
   locationFilter, setLocationFilter,
   organizationFilter, setOrganizationFilter,
+  categoryFilter, setCategoryFilter, categories,
   jobFunctionFilter, setJobFunctionFilter,
   sectorFilter, setSectorFilter,
   seniorityFilter, setSeniorityFilter,
@@ -25,6 +26,7 @@ export default function FilterPanel({
   const activeFilters = [];
   if (locationFilter && locationFilter !== "All locations") activeFilters.push(locationFilter);
   if (organizationFilter) activeFilters.push(organizationFilter);
+  if (categoryFilter) activeFilters.push(categoryFilter);
   if (jobFunctionFilter) activeFilters.push(jobFunctionFilter);
   if (sectorFilter) activeFilters.push(sectorFilter);
   if (seniorityFilter) activeFilters.push(seniorityFilter);
@@ -43,6 +45,7 @@ export default function FilterPanel({
     }
     setLocationFilter("All locations");
     setOrganizationFilter("");
+    setCategoryFilter("");
     setJobFunctionFilter("");
     setSectorFilter("");
     setSeniorityFilter("");
@@ -68,6 +71,12 @@ export default function FilterPanel({
       <select id="organization-filter" value={organizationFilter} onChange={(event) => setOrganizationFilter(event.target.value)}>
         <option value="">All organizations</option>
         {organizations.map((name) => <option key={`org-${name}`} value={name}>{name}</option>)}
+      </select>
+
+      <label className="filter-label" htmlFor="category-filter">Category</label>
+      <select id="category-filter" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+        <option value="">All categories</option>
+        {categories.map((category) => <option key={`category-${category}`} value={category}>{category}</option>)}
       </select>
 
       <label className="filter-label" htmlFor="job-function-filter">Job function</label>
