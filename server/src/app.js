@@ -41,14 +41,23 @@ app.use((_req, res) => {
   return res.status(404).json({ error: "Route not found." });
 });
 
+export function getErrorDiagnostic(error) {
+  return {
+    name: error?.name,
+    code: error?.code ?? error?.cause?.code,
+  };
+}
+
 app.use((error, _req, res, _next) => {
   console.error("API request failed.", error);
   if (res.headersSent) return;
   const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 500
     ? error.status
     : 500;
+  const diagnostic = status === 500 ? getErrorDiagnostic(error) : null;
   return res.status(status).json({
     error: status === 500 ? "Internal server error." : error.message,
+    ...(diagnostic ? { diagnostic } : {}),
     ...(status === 500 && process.env.NODE_ENV !== "production"
       ? { detail: error.message }
       : {}),
