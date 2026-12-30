@@ -14,14 +14,7 @@ export function stripVercelRoutePath(req) {
   const query = req.query;
   if (!query || !Object.hasOwn(query, "path")) return;
 
-  const routePath = Array.isArray(query.path) ? query.path : [query.path];
-  const requestPath = String(req.url || "")
-    .split("?", 1)[0]
-    .replace(/^\/api\/?/, "")
-    .split("/")
-    .filter(Boolean);
-  if (routePath.map(String).join("/") !== requestPath.join("/")) return;
-
+  // Vercel's catch-all route parameter is metadata; req.url may already be rewritten.
   const sanitizedQuery = { ...query };
   delete sanitizedQuery.path;
   Object.defineProperty(req, "query", {
