@@ -12,9 +12,10 @@ const requiredApiEnvironment = [
 
 export function stripVercelRoutePath(req) {
   const query = req.query;
-  if (query && Object.hasOwn(query, "path")) {
+  if (query && (Object.hasOwn(query, "path") || Object.hasOwn(query, "...path"))) {
     const sanitizedQuery = { ...query };
     delete sanitizedQuery.path;
+    delete sanitizedQuery["...path"];
     Object.defineProperty(req, "query", {
       configurable: true,
       enumerable: true,
@@ -28,10 +29,11 @@ export function stripVercelRoutePath(req) {
   if (queryIndex === -1) return;
 
   const searchParams = new URLSearchParams(requestUrl.slice(queryIndex + 1));
-  if (!searchParams.has("path")) return;
+  if (!searchParams.has("path") && !searchParams.has("...path")) return;
 
   // Express 5 parses req.query from req.url, so remove Vercel metadata there too.
   searchParams.delete("path");
+  searchParams.delete("...path");
   const search = searchParams.toString();
   req.url = `${requestUrl.slice(0, queryIndex)}${search ? `?${search}` : ""}`;
 }

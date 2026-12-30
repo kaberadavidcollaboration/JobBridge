@@ -35,3 +35,15 @@ test("removes the Vercel catch-all path from the URL before Express parses it", 
   assert.equal(req.url, "/api/jobs?limit=100&offset=0");
   assert.deepEqual(req.query, { limit: "100", offset: "0" });
 });
+
+test("removes the literal ...path catch-all parameter", () => {
+  const req = {
+    url: "/api/jobs?...path=jobs&limit=100&offset=0",
+    query: { "...path": ["jobs"], limit: "100", offset: "0" },
+  };
+
+  stripVercelRoutePath(req);
+
+  assert.equal(req.url, "/api/jobs?limit=100&offset=0");
+  assert.deepEqual(req.query, { limit: "100", offset: "0" });
+});
