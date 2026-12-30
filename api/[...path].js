@@ -12,24 +12,28 @@ const requiredApiEnvironment = [
 
 export function stripVercelRoutePath(req) {
   const query = req.query;
-  if (!query || !Object.hasOwn(query, "path")) return;
+  if (query && Object.hasOwn(query, "path")) {
+    const sanitizedQuery = { ...query };
+    delete sanitizedQuery.path;
+    Object.defineProperty(req, "query", {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: sanitizedQuery,
+    });
+  }
 
-  const routePath = Array.isArray(query.path) ? query.path : [query.path];
-  const requestPath = String(req.url || "")
-    .split("?", 1)[0]
-    .replace(/^\/api\/?/, "")
-    .split("/")
-    .filter(Boolean);
-  if (routePath.map(String).join("/") !== requestPath.join("/")) return;
+  const requestUrl = String(req.url || "");
+  const queryIndex = requestUrl.indexOf("?");
+  if (queryIndex === -1) return;
 
-  const sanitizedQuery = { ...query };
-  delete sanitizedQuery.path;
-  Object.defineProperty(req, "query", {
-    configurable: true,
-    enumerable: true,
-    writable: true,
-    value: sanitizedQuery,
-  });
+  const searchParams = new URLSearchParams(requestUrl.slice(queryIndex + 1));
+  if (!searchParams.has("path")) return;
+
+  // Express 5 parses req.query from req.url, so remove Vercel metadata there too.
+  searchParams.delete("path");
+  const search = searchParams.toString();
+  req.url = `${requestUrl.slice(0, queryIndex)}${search ? `?${search}` : ""}`;
 }
 
 export default async function handler(req, res) {

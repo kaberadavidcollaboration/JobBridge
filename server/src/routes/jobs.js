@@ -17,6 +17,10 @@ import {
 
 const router = Router();
 
+export function getUnsupportedQueryKeys(query, allowedQuery) {
+  return Object.keys(query).filter((key) => !allowedQuery.has(key));
+}
+
 const jobColumns = [
   "slug",
   "source_name",
@@ -144,9 +148,10 @@ router.get("/", async (req, res) => {
     "offset",
   ]);
 
-  if (Object.keys(req.query).some((key) => !allowedQuery.has(key))) {
+  const unsupportedQueryKeys = getUnsupportedQueryKeys(req.query, allowedQuery);
+  if (unsupportedQueryKeys.length) {
     return res.status(400).json({
-      error: "Unsupported query parameter.",
+      error: `Unsupported query parameter: ${unsupportedQueryKeys.join(", ")}`,
     });
   }
 
