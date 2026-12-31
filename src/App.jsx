@@ -1453,6 +1453,30 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
       setDashboardStage("Checking your profile");
       setDashboardProgress({ progress: null, loaded: 0, total: null });
       try {
+        if (allowUnauthenticatedAdmin) {
+          const temporaryAdmin = {
+            id: "temporary-admin",
+            email: "temporary-admin@jobbridge.local",
+            role: "admin",
+          };
+          setUser(temporaryAdmin);
+          setProfileChecked(true);
+          setDashboardStage("Loading managed listings");
+          const managedJobs = await getManagedJobs((progress) => {
+            if (!active) return;
+            setDashboardProgress(progress);
+            if (progress.total !== null) {
+              setDashboardStage(`Loading managed listings (${progress.loaded}/${progress.total})`);
+            }
+          });
+          if (active) setManagedJobs(managedJobs);
+          if (active) setDashboardProgress({
+            progress: 100,
+            loaded: managedJobs.length,
+            total: managedJobs.length,
+          });
+          return;
+        }
         if (!isSupabaseConfigured) {
           throw new Error("Supabase sign-in is not configured for this application.");
         }
