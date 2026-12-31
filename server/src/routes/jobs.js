@@ -7,6 +7,11 @@ import { parseJobsCsv } from "../lib/csv-job-import.js";
 import { runJobSources } from "../ingestion/run.js";
 import { sources } from "../ingestion/sources.js";
 import { generateRwandaCsvFromFeeds } from "../ingestion/rss-to-csv.js";
+import { parseRssXml } from "../ingestion/adapters/rss.js";
+import { filterReliefWebJobs } from "../ingestion/adapters/reliefweb-rss.js";
+import { upsertJobsWithPool } from "../ingestion/db-pool.js";
+import { getApprovedProviderFromUrl } from "../ingestion/approved-providers.js";
+import { enhanceJobsCsv } from "../lib/csv-enhancer.js";
 import { findMatchingJob } from "../lib/job-deduplication.js";
 import {
   approveJob,
@@ -545,7 +550,10 @@ router.post(
   authenticate,
   requireRole("admin"),
   async (_req, res) => {
-    const result = await runJobSources({ sourceList: sources });
+    const result = await runJobSources({
+      sourceList: sources,
+      db: { upsertJobs: upsertJobsWithPool },
+    });
     const unavailable = sources
       .filter((source) => !source.enabled)
       .map(({ name, reason }) => ({ source: name, reason }));
@@ -558,6 +566,65 @@ router.post(
   },
 );
 
+router.get("/cron/collect-reliefweb", async (req, res, next) => {
+  const secret = process.env.CRON_SECRET;
+  const authorization = req.headers.authorization || "";
+  if (!secret || authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: "Unauthorized cron request." });
+  }
+
+  try {
+    const reliefWeb = sources.find(({ name }) => name === "ReliefWeb");
+    const result = await runJobSources({
+      sourceList: reliefWeb ? [reliefWeb] : [],
+      db: { upsertJobs: upsertJobsWithPool },
+    });
+    return res.json({ message: "ReliefWeb collection complete.", ...result });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post(
+  "/import-rss-xml",
+  authenticate,
+  requireRole("admin"),
+  async (req, res, next) => {
+    const xml = req.body?.xml;
+    if (typeof xml !== "string" || !xml.trim()) {
+      return res.status(400).json({ error: "Provide an RSS/XML feed file." });
+    }
+
+    try {
+      const source = { name: "ReliefWeb" };
+      const parsedJobs = await parseRssXml(xml, source);
+      const eligibleJobs = filterReliefWebJobs(parsedJobs)
+        .filter((job) => getApprovedProviderFromUrl(job.url)?.name === "ReliefWeb")
+        .map((job) => ({
+          ...job,
+          sourceName: "ReliefWeb",
+          originalUrl: job.url,
+        }));
+      const imported = await upsertJobsWithPool(eligibleJobs);
+      const skipped = eligibleJobs.length - imported;
+      return res.json({
+        imported,
+        skipped,
+        failed: 0,
+        results: [{
+          row: 1,
+          title: `ReliefWeb XML: ${eligibleJobs.length} entries`,
+          imported: imported > 0,
+          skipped: imported === 0,
+          ...(imported === 0 ? { reason: "No new Rwanda-eligible entries were imported." } : {}),
+        }],
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
+
 router.post(
   "/generate-csv-from-feeds",
   authenticate,
@@ -565,6 +632,20 @@ router.post(
   async (req, res) => {
     try {
       const result = await generateRwandaCsvFromFeeds(req.body?.feeds);
+      return res.json(result);
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
+  },
+);
+
+router.post(
+  "/enhance-csv",
+  authenticate,
+  requireRole("admin"),
+  async (req, res) => {
+    try {
+      const result = enhanceJobsCsv(req.body?.csv);
       return res.json(result);
     } catch (error) {
       return res.status(400).json({ error: error.message });

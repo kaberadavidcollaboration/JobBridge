@@ -239,8 +239,45 @@ export async function importJobsFromCsv(csv, sourceName = "", onProgress) {
   return parseResponseText(response.text, response.status, retriedWithRefreshedToken);
 }
 
+export async function importJobsFromXml(xml, onProgress) {
+  let accessToken;
+  if (supabase) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    accessToken = data.session?.access_token;
+  }
+
+  let response = await sendUploadRequest(
+    "/jobs/import-rss-xml",
+    { xml },
+    accessToken,
+    onProgress,
+  );
+  let retriedWithRefreshedToken = false;
+  if (response.status === 401 && accessToken && supabase) {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error) {
+      throw new Error(`Your sign-in session could not be refreshed: ${error.message}`);
+    }
+    accessToken = data.session?.access_token;
+    if (!accessToken) throw new Error("Your sign-in session has expired. Sign in again.");
+    response = await sendUploadRequest(
+      "/jobs/import-rss-xml",
+      { xml },
+      accessToken,
+      onProgress,
+    );
+    retriedWithRefreshedToken = true;
+  }
+  return parseResponseText(response.text, response.status, retriedWithRefreshedToken);
+}
+
 export async function generateRwandaCsvFromFeeds(feeds) {
   return request("/jobs/generate-csv-from-feeds", { method: "POST", body: { feeds } });
+}
+
+export async function enhanceJobsCsv(csv) {
+  return request("/jobs/enhance-csv", { method: "POST", body: { csv } });
 }
 
 export async function publishAllDraftJobsNow() {

@@ -73,6 +73,29 @@ function getCompany(item, source, title, description) {
   return source.name;
 }
 
+export async function parseRssXml(xml, source, parserImpl) {
+  if (Buffer.byteLength(xml, "utf8") > maxFeedBytes) {
+    throw new Error(`${source.name} feed exceeded the 10 MB limit.`);
+  }
+
+  const activeParser = parserImpl || await getParser();
+  const feed = await activeParser.parseString(xml);
+  return (feed.items || []).map((item) => {
+    const title = asText(item.title);
+    const description = getDescription(item);
+    return {
+      title,
+      company: getCompany(item, source, title, description),
+      location: getLocation(item, description, source),
+      url: asText(item.link || item.guid),
+      postedAt: item.isoDate || item.pubDate || null,
+      description,
+      applyUrl: asText(item.applyUrl || item.apply_url || item.application_url) || undefined,
+      categories: (item.categories || []).map(asText),
+    };
+  });
+}
+
 export async function fetchRssJobs({
   url,
   signal,
@@ -102,26 +125,7 @@ export async function fetchRssJobs({
   }
 
   const xml = await response.text();
-  if (Buffer.byteLength(xml, "utf8") > maxFeedBytes) {
-    throw new Error(`${source.name} feed exceeded the 10 MB limit.`);
-  }
-
-  const activeParser = parserImpl || await getParser();
-  const feed = await activeParser.parseString(xml);
-  return (feed.items || []).map((item) => {
-    const title = asText(item.title);
-    const description = getDescription(item);
-    return {
-      title,
-      company: getCompany(item, source, title, description),
-      location: getLocation(item, description, source),
-      url: asText(item.link || item.guid),
-      postedAt: item.isoDate || item.pubDate || null,
-      description,
-      applyUrl: asText(item.applyUrl || item.apply_url || item.application_url) || undefined,
-      categories: (item.categories || []).map(asText),
-    };
-  });
+  return parseRssXml(xml, source, parserImpl);
 }
 
 export async function rssAdapter(request) {

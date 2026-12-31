@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { approveManagedJob, createJob, deleteJob, generateRwandaCsvFromFeeds, getJob, getJobs, getManagedJobs, importJobsFromCsv, publishAllDraftJobsNow, publishManagedJob, updateJob } from "./lib/api.js";
+import { approveManagedJob, createJob, deleteJob, enhanceJobsCsv, generateRwandaCsvFromFeeds, getJob, getJobs, getManagedJobs, importJobsFromCsv, importJobsFromXml, publishAllDraftJobsNow, publishManagedJob, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
   JOB_FUNCTIONS, SECTORS, SENIORITY_LEVELS, CONTRACT_TYPES, WORK_ARRANGEMENTS,
@@ -1380,6 +1380,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
   const [editingSlug, setEditingSlug] = useState("");
   const actionLockRef = useRef(false);
   const csvInputRef = useRef(null);
+  const enhanceCsvInputRef = useRef(null);
   const [activeAction, setActiveAction] = useState("");
   const [retryAction, setRetryAction] = useState(null);
   const [csvUploadProgress, setCsvUploadProgress] = useState(null);
@@ -1576,8 +1577,10 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
           fileIndex: index + 1,
           fileCount: files.length,
         });
-        if (!file.name.toLowerCase().endsWith(".csv")) {
-          const error = "Only CSV files can be inspected.";
+        const lowerFileName = file.name.toLowerCase();
+        const isXml = lowerFileName.endsWith(".xml") || lowerFileName.endsWith(".rss");
+        if (!lowerFileName.endsWith(".csv") && !isXml) {
+          const error = "Only CSV, XML, or RSS files can be inspected.";
           fileErrors.push(`${file.name}: ${error}`);
           report.push({ fileName: file.name, fileError: true, title: file.name, error });
           continue;
@@ -1590,21 +1593,30 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
             loaded: 0,
             total: null,
           }));
-          const csv = await file.text();
+          const fileText = await file.text();
           setCsvUploadProgress(fileProgress({
             stage: "uploading",
             progress: null,
             loaded: 0,
             total: null,
           }));
-          const result = await importJobsFromCsv(csv, csvSourceName, (progress) => {
+          const result = isXml
+            ? await importJobsFromXml(fileText, (progress) => {
+              const processing = progress.progress === 100;
+              setCsvUploadProgress(fileProgress({
+                ...progress,
+                progress: processing ? null : progress.progress,
+                stage: processing ? "processing" : "uploading",
+              }));
+            })
+            : await importJobsFromCsv(fileText, csvSourceName, (progress) => {
             const processing = progress.progress === 100;
             setCsvUploadProgress(fileProgress({
               ...progress,
               progress: processing ? null : progress.progress,
               stage: processing ? "processing" : "uploading",
             }));
-          });
+            });
           totals.imported += result.imported;
           totals.updated += result.updated;
           totals.skipped += result.skipped;
@@ -1635,7 +1647,7 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
         ? ` Draft checks before approval: ${reviewSummary}.`
         : "";
       const fileCount = files.length;
-      setNotice(`${fileCount} CSV file${fileCount === 1 ? "" : "s"} checked: ${totals.imported} Rwanda-matched draft${totals.imported === 1 ? "" : "s"} saved, ${totals.updated} existing listings updated for review, ${totals.skipped} non-Rwanda or unconfirmed rows skipped, ${totals.failed} rows failed.${eligibilityNotice}${reviewNotice}`);
+      setNotice(`${fileCount} CSV/XML/RSS file${fileCount === 1 ? "" : "s"} checked: ${totals.imported} Rwanda-matched draft${totals.imported === 1 ? "" : "s"} saved, ${totals.updated} existing listings updated for review, ${totals.skipped} non-Rwanda or unconfirmed rows skipped, ${totals.failed} rows failed.${eligibilityNotice}${reviewNotice}`);
       const rowErrorSummary = summarizeCsvRowErrors(report);
       const failureSummary = [...fileErrors, rowErrorSummary].filter(Boolean).join(" | ");
       if (failureSummary) setDashboardError(failureSummary);
@@ -1659,6 +1671,35 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     return importCsvFiles(files);
+  };
+
+  const handleEnhanceCsv = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !beginAction("enhance-csv")) return;
+    setDashboardError("");
+    setNotice("");
+    setRetryAction(null);
+    try {
+      const csv = await file.text();
+      const result = await enhanceJobsCsv(csv);
+      const downloadUrl = URL.createObjectURL(
+        new Blob([result.csv], { type: "text/csv;charset=utf-8" }),
+      );
+      const downloadLink = document.createElement("a");
+      downloadLink.href = downloadUrl;
+      downloadLink.download = "jobbridge-enhanced.csv";
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+      setNotice(`Code agent enhanced ${result.enhanced} row${result.enhanced === 1 ? "" : "s"}, left ${result.unchanged} unchanged, and flagged ${result.failed} failed row${result.failed === 1 ? "" : "s"}.`);
+    } catch (error) {
+      setDashboardError(error.message);
+      setRetryAction(() => handleEnhanceCsv);
+    } finally {
+      endAction();
+    }
   };
 
   const handleGenerateCsvFromFeeds = async () => {
@@ -1888,16 +1929,30 @@ function DashboardPage({ jobs = [], jobsLoading = false, jobsError = "", require
               ref={csvInputRef}
               className="visually-hidden"
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xml,.rss,text/csv,application/rss+xml,text/xml,application/xml"
               multiple
-              aria-label="Choose one or more jobs CSV files"
+              aria-label="Choose one or more jobs CSV, XML, or RSS files"
               onChange={handleImportCsv}
+              disabled={isBusy}
+            />
+            <input
+              ref={enhanceCsvInputRef}
+              className="visually-hidden"
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Choose a jobs CSV to enhance"
+              onChange={handleEnhanceCsv}
               disabled={isBusy}
             />
             <LoadingButton className="button button-secondary dashboard-button" type="button"
               onClick={() => csvInputRef.current?.click()} busy={activeAction === "import-csv"}
               busyLabel="Checking CSV files…" disabled={isBusy}>
-              <><MenuIcon name="download" />Inspect and import CSV files</>
+              <><MenuIcon name="download" />Inspect and import CSV/XML/RSS files</>
+            </LoadingButton>
+            <LoadingButton className="button button-secondary dashboard-button" type="button"
+              onClick={() => enhanceCsvInputRef.current?.click()} busy={activeAction === "enhance-csv"}
+              busyLabel="Enhancing CSV…" disabled={isBusy}>
+              <><MenuIcon name="download" />Enhance CSV with code rules</>
             </LoadingButton>
             {activeAction === "import-csv" && csvUploadProgress && (
               <LoadProgress

@@ -2,12 +2,7 @@ import { createHash } from "node:crypto";
 import { slugifyJob } from "../lib/job-validation.js";
 import { assessRwandaEligibility } from "./rwanda-eligibility.js";
 
-const autoPublishSources = new Set([
-  "ReliefWeb",
-  "Devex",
-  "Impactpool",
-  "Unstop",
-]);
+const autoPublishSources = new Set();
 
 function normalizeCountryCode(value) {
   if (!value) return null;

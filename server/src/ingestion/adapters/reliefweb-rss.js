@@ -1,9 +1,7 @@
 import { assessRwandaEligibility } from "../rwanda-eligibility.js";
 import { rssAdapter } from "./rss.js";
 
-export async function reliefWebRssAdapter(request) {
-  const jobs = await rssAdapter(request);
-
+export function filterReliefWebJobs(jobs) {
   return jobs.flatMap((job) => {
     const eligibility = assessRwandaEligibility(job);
     if (eligibility.status === "unconfirmed") return [];
@@ -15,4 +13,8 @@ export async function reliefWebRssAdapter(request) {
         : {}),
     }];
   });
+}
+
+export async function reliefWebRssAdapter(request) {
+  return filterReliefWebJobs(await rssAdapter(request));
 }

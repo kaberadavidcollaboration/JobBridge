@@ -36,10 +36,10 @@ test("maps a valid Rwanda job to database columns", () => {
   assert.equal(row.deadline_at, "2027-01-15T23:59:00.000Z");
   assert.equal(row.source_url, validJob.originalUrl);
   assert.equal(row.official_apply_url, validJob.officialApplyUrl);
-  assert.equal(row.status, "active");
-  assert.equal(row.review_status, "approved");
+  assert.equal(row.status, "draft");
+  assert.equal(row.review_status, "pending");
   assert.equal(row.eligibility_status, "rwanda_based");
-  assert.equal(row.eligibility_evidence.sourceUrl, validJob.originalUrl);
+  assert.deepEqual(row.eligibility_evidence, {});
   assert.deepEqual(
     row.raw_source_payload.sourcePayload,
     validJob.rawSourcePayload,
