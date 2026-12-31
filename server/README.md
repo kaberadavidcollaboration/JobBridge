@@ -36,6 +36,8 @@ After deploying, verify `https://<your-vercel-domain>/api/health` and `https://<
 
 Temporary unauthenticated admin mode is controlled by `ALLOW_UNAUTHENTICATED_ADMIN=true` on the API and `VITE_ALLOW_UNAUTHENTICATED_ADMIN=true` in the frontend build. It allows anyone to open Dashboard/admin tools and use admin API actions. Use only for a temporary unpublished/demo phase; remove both variables before public release.
 
+For local Windows development, set `DISABLE_DATABASE_PROXY=true` in `server/.env` when direct PostgreSQL access is available. This bypasses the Windows HTTP proxy tunnel for database connections.
+
 ## Social sign-in providers
 
 The login page opens Google, LinkedIn (OIDC), and Microsoft (Azure) OAuth through Supabase Auth in a popup window. Allow popups for the app's origin. In the Supabase dashboard, enable each provider under **Authentication → Sign In / Providers** and enter its provider-issued client ID and secret there. Do not put OAuth client secrets in either `.env` file.
