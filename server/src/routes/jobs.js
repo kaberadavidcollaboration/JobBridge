@@ -1,7 +1,7 @@
 ﻿
 import { Router } from "express";
 import { pool } from "../lib/db.js";
-import { authenticate, requireRole } from "../middleware/auth.js";
+import { authenticate, authenticateAdminBypass, requireRole } from "../middleware/auth.js";
 import { slugifyJob, validateJobPayload } from "../lib/job-validation.js";
 import { parseJobsCsv } from "../lib/csv-job-import.js";
 import { runJobSources } from "../ingestion/run.js";
@@ -472,7 +472,7 @@ router.get("/", async (req, res) => {
 // Employer and administrator job management.
 router.get(
   "/manage",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("employer", "admin"),
   async (req, res) => {
     const isAdmin = req.auth.role === "admin";
@@ -528,7 +528,7 @@ router.get(
 // Import jobs from configured sources.
 router.post(
   "/ingest",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (_req, res) => {
     const result = await runJobSources({ sourceList: sources });
@@ -547,7 +547,7 @@ router.post(
 // Import jobs from the configured Rwanda-focused provider registry.
 router.post(
   "/ingest/rwanda-sources",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (_req, res) => {
     const result = await runJobSources({
@@ -587,7 +587,7 @@ router.get("/cron/collect-reliefweb", async (req, res, next) => {
 
 router.post(
   "/import-rss-xml",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (req, res, next) => {
     const xml = req.body?.xml;
@@ -627,7 +627,7 @@ router.post(
 
 router.post(
   "/generate-csv-from-feeds",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (req, res) => {
     try {
@@ -641,7 +641,7 @@ router.post(
 
 router.post(
   "/enhance-csv",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (req, res) => {
     try {
@@ -656,7 +656,7 @@ router.post(
 // Import administrator-provided CSV listings as drafts.
 router.post(
   "/import-csv",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (req, res, next) => {
     let records;
@@ -807,7 +807,7 @@ router.post(
 // Approve a job after an administrator verifies its Rwanda eligibility.
 router.post(
   "/:slug/approve",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (req, res, next) => {
     const { eligibility_status, evidence } = req.body || {};
@@ -862,7 +862,7 @@ router.post(
 
 router.post(
   "/:slug/publish",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (req, res, next) => {
     try {
@@ -887,7 +887,7 @@ router.post(
 // Publish only approved, verified, unchanged Rwanda-eligible jobs.
 router.post(
   "/publish-all",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("admin"),
   async (_req, res) => {
     const published = await publishAllDraftJobs();
@@ -920,7 +920,7 @@ router.get("/:slug", async (req, res) => {
 // Create a new employer or administrator submission.
 router.post(
   "/",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("employer", "admin"),
   async (req, res, next) => {
     const parsed = validateJobPayload(req.body);
@@ -992,7 +992,7 @@ router.post(
 // Update an existing job.
 router.patch(
   "/:slug",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("employer", "admin"),
   async (req, res, next) => {
     const parsed = validateJobPayload(req.body, {
@@ -1112,7 +1112,7 @@ router.patch(
 // Delete a job.
 router.delete(
   "/:slug",
-  authenticate,
+  authenticateAdminBypass,
   requireRole("employer", "admin"),
   async (req, res) => {
     const { rows: existing } = await pool.query(

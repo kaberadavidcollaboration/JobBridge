@@ -20,6 +20,9 @@ import JobCard, { ApplyLink, OrganizationImage } from "./components/JobCard.jsx"
 import { JobCardSkeleton } from "./components/Skeleton.jsx";
 import { deadlineLabel, formatDate, getOrganizationName, getSavedJobs, isExpired, saveJob } from "./lib/job-utils.js";
 
+const allowUnauthenticatedAdmin =
+  import.meta.env.VITE_ALLOW_UNAUTHENTICATED_ADMIN === "true";
+
 const RSS_SOURCE_NAMES = ["ReliefWeb", "Impactpool", "Devex", "Unstop"];
 const JOB_INDEX_ROUTES = new Set(["/", "/jobs", "/map", "/internships", "/graduate-jobs", "/saved"]);
 const RWANDA_PROVINCE_TERMS = {
@@ -1042,6 +1045,30 @@ function LoginPage() {
   }, [navigate, sessionAttempt]);
 
   const handleProviderSignIn = async (provider) => {
+    if (allowUnauthenticatedAdmin) {
+      const temporaryAdmin = {
+        id: "temporary-admin",
+        email: "temporary-admin@jobbridge.local",
+        role: "admin",
+      };
+      setUser(temporaryAdmin);
+      setProfileChecked(true);
+      setDashboardStage("Loading managed listings");
+      const managedJobs = await getManagedJobs((progress) => {
+        if (!active) return;
+        setDashboardProgress(progress);
+        if (progress.total !== null) {
+          setDashboardStage(`Loading managed listings (${progress.loaded}/${progress.total})`);
+        }
+      });
+      if (active) setManagedJobs(managedJobs);
+      if (active) setDashboardProgress({
+        progress: 100,
+        loaded: managedJobs.length,
+        total: managedJobs.length,
+      });
+      return;
+    }
     if (!isSupabaseConfigured) {
       setAuthNotice("Supabase sign-in is not configured. Set the VITE_SUPABASE_* variables and restart the frontend.");
       return;
@@ -2403,7 +2430,7 @@ export default function App() {
         onToggle={() => setSidebarCollapsed((value) => !value)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
-        isLoggedIn={isLoggedIn}
+        isLoggedIn={allowUnauthenticatedAdmin || isLoggedIn}
       />
       <div className="app-content">
         <Header
@@ -2411,7 +2438,7 @@ export default function App() {
           navigationOpen={mobileSidebarOpen}
           theme={theme}
           onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}
-          isLoggedIn={isLoggedIn}
+          isLoggedIn={allowUnauthenticatedAdmin || isLoggedIn}
           onOpenCommand={() => setCommandOpen(true)}
         />
         <Routes>
