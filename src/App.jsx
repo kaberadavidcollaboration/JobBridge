@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { approveManagedJob, createJob, deleteJob, enhanceJobsCsv, generateRwandaCsvFromFeeds, getJob, getJobs, getManagedJobs, importJobsFromCsv, importJobsFromXml, publishAllDraftJobsNow, publishManagedJob, updateJob } from "./lib/api.js";
 import { getCurrentProfile, isSupabaseConfigured, sendPasswordReset, signInWithEmail, signInWithProvider, signOut, supabase } from "./lib/supabase.js";
 import {
@@ -2453,7 +2453,7 @@ export default function App() {
           <Route path="/admin/dashboard" element={<DashboardPage requiredRole="admin" />} />
           <Route path="/employer/dashboard" element={<DashboardPage requiredRole="employer" />} />
           <Route path="/sources" element={<SourcesPage />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<main className="not-found"><h1>Page not found</h1><Link className="button button-primary" to="/">Back to jobs</Link></main>} />
         </Routes>
         <CommandPalette open={commandOpen} jobs={jobs} onClose={() => setCommandOpen(false)} />
