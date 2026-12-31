@@ -418,7 +418,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
                   }}
                 >
                   <span>{category}</span>
-                  <span aria-hidden="true">?</span>
+                  <span aria-hidden="true">→</span>
                 </button>
               ))}
             </div>

@@ -235,19 +235,79 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero-search-button:hover { background: linear-gradient(110deg, #2798ff, #1574ff 65%, #2455c7); }
 .page-shell { width: min(1160px, calc(100% - 56px)); }
 .job-browse-nav { display: none; }
-.category-discovery { grid-template-columns: 190px minmax(0, 1fr); padding: 29px 0 0; }
+.category-discovery {
+  grid-template-columns: 1fr;
+  gap: 18px;
+  padding: 34px 0 0;
+}
+.category-heading {
+  max-width: 620px;
+}
+.category-heading h2 {
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.12;
+}
+.category-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  overflow: visible;
+  padding: 0;
+}
+.category-chip {
+  min-width: 0;
+  min-height: 82px;
+  align-items: flex-end;
+  border-radius: 15px;
+  padding: 14px 15px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--surface) 88%, var(--blue) 12%), var(--surface));
+  box-shadow: 0 10px 24px rgba(31, 76, 61, .05);
+}
+.category-chip > span:first-child {
+  max-width: 140px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.category-chip > span:last-child {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  border-radius: 9px;
+  background: var(--blue-tint);
+  font-size: 16px;
+}
+.category-chip:hover {
+  border-color: var(--blue-border);
+  background:
+    linear-gradient(145deg, var(--blue-tint), var(--surface));
+  box-shadow: 0 14px 30px rgba(31, 76, 61, .10);
+  transform: translateY(-3px);
+}
 .category-heading h2, .collection-heading h2, .trust-heading h2, .results-heading h2, .detail-main h1, .saved-heading h1, .dashboard-heading h1, .dashboard-shell > h1, .about-page h1, .not-found h1 {
   font-family: Manrope, "Avenir Next", "Segoe UI", sans-serif;
   font-weight: 800;
 }
 .category-chip { min-height: 50px; border-radius: 12px; background: var(--surface); }
-.discovery-sections { gap: 34px; padding-top: 35px; }
+.discovery-sections { gap: 38px; padding-top: 42px; }
 .collection-heading { margin-bottom: 17px; }
-.collection-heading h2 { font-size: 24px; }
+.collection-heading h2 { font-size: clamp(24px, 3vw, 32px); }
 .job-collection-grid { gap: 14px; }
 .job-collection-grid .job-card { min-height: 314px; }
-.discovery-trust { margin: 25px 0 66px; padding: 30px; border-radius: 18px; background: linear-gradient(130deg, var(--surface-muted), color-mix(in srgb, var(--surface) 70%, #0a66ff 30%)); }
-.trust-grid article { border-radius: 14px; }
+.discovery-trust {
+  margin: 30px 0 66px;
+  padding: 34px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 90% 15%, color-mix(in srgb, var(--blue) 12%, transparent), transparent 34%),
+    linear-gradient(130deg, var(--surface-muted), color-mix(in srgb, var(--surface) 82%, var(--blue) 18%));
+}
+.trust-grid article {
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(31, 76, 61, .05);
+}
 
 .board-layout { grid-template-columns: 258px minmax(0, 1fr); gap: 32px; padding-top: 34px; }
 .board-layout.board-layout-filter-hidden { grid-template-columns: minmax(0, 1fr); }
@@ -428,8 +488,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero-search-field { border-right: 0; border-bottom: 1px solid rgba(154,183,227,.18); padding: 10px 11px; }
   .hero-search-location { border-bottom: 0; }
   .hero-search-button { width: 100%; min-height: 46px; }
-  .category-discovery { grid-template-columns: 1fr; gap: 10px; padding-top: 22px; }
-  .category-list { margin-right: -16px; }
+  .category-discovery { grid-template-columns: 1fr; gap: 14px; padding-top: 22px; }
+  .category-heading h2 { font-size: 25px; }
+  .category-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-right: 0;
+  }
+  .category-chip {
+    min-height: 74px;
+    border-radius: 13px;
+    padding: 12px;
+  }
   .discovery-sections { gap: 27px; padding-top: 27px; }
   .collection-heading h2 { font-size: 21px; }
   .job-collection-grid, .related-grid { grid-template-columns: 1fr; }
