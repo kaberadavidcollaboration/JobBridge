@@ -43,6 +43,8 @@ function parseProxyAddress(value) {
 }
 
 export function getDatabaseProxyUrl() {
+  if (process.env.DISABLE_DATABASE_PROXY === "true") return null;
+
   const configuredProxy = process.env.DATABASE_PROXY
     || process.env.HTTPS_PROXY
     || process.env.https_proxy
