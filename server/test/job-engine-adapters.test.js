@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { reliefWebRssAdapter } from "../src/ingestion/adapters/reliefweb-rss.js";
+import { parseRssXml } from "../src/ingestion/adapters/rss.js";
 import { rssAdapter } from "../src/ingestion/adapters/rss.js";
 import { sources } from "../src/ingestion/sources.js";
 
@@ -120,18 +121,41 @@ test("ReliefWeb public RSS keeps Rwanda-based and explicitly eligible jobs", asy
   assert.equal(jobs[1].countryCode, undefined);
 });
 
-test("the source registry keeps all four approved sources paused for CSV-only imports", () => {
+test("parses an uploaded RSS/XML file into the common job shape", async () => {
+  const jobs = await parseRssXml(
+    "<rss />",
+    { name: "ReliefWeb" },
+    {
+      parseString: async () => ({
+        items: [{
+          title: "Programme Officer",
+          link: "https://reliefweb.int/jobs/123",
+          description: "Location: Kigali",
+          categories: ["Rwanda"],
+        }],
+      }),
+    },
+  );
+
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].title, "Programme Officer");
+  assert.equal(jobs[0].url, "https://reliefweb.int/jobs/123");
+  assert.equal(jobs[0].location, "Kigali");
+});
+
+test("the source registry enables only ReliefWeb automatic syncing", () => {
   assert.deepEqual(
     sources.map((source) => source.name),
     ["ReliefWeb", "Devex", "Impactpool", "Unstop"],
   );
-  assert.equal(sources.filter((source) => source.enabled).length, 0);
+  assert.equal(sources.filter((source) => source.enabled).length, 1);
 
-  for (const source of sources) {
+  for (const source of sources.slice(1)) {
     assert.equal(source.enabled, false);
     assert.ok(source.reason);
   }
 
+  assert.equal(sources[0].enabled, true);
   assert.equal(sources[0].url, "https://reliefweb.int/jobs/rss.xml");
 });
 

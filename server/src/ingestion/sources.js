@@ -1,3 +1,4 @@
+import { reliefWebRssAdapter } from "./adapters/reliefweb-rss.js";
 
 function unavailableAdapter(sourceName) {
   return async () => {
@@ -10,10 +11,10 @@ function unavailableAdapter(sourceName) {
 export const sources = [
   {
     name: "ReliefWeb",
-    adapter: unavailableAdapter("ReliefWeb"),
+    adapter: reliefWebRssAdapter,
     url: "https://reliefweb.int/jobs/rss.xml",
-    enabled: false,
-    reason: "Automatic syncing is paused; use the approved CSV import flow for now.",
+    enabled: true,
+    reason: "Automatic ReliefWeb RSS syncing is enabled.",
   },
   {
     name: "Devex",
