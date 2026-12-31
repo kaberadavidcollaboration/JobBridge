@@ -418,7 +418,7 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
                   }}
                 >
                   <span>{category}</span>
-                  <span aria-hidden="true">?</span>
+                  <span aria-hidden="true">→</span>
                 </button>
               ))}
             </div>
@@ -524,6 +524,47 @@ function HomePage({ jobs, loading, jobsError, onRetryJobs, menuMode = "home" }) 
                 </label>
               </div>
             </div>
+            {categoryOptions.length > 0 && (
+              <div className="job-category-quick-filter" aria-label="Filter jobs by category">
+                <span className="job-category-quick-label">Browse by category</span>
+                <div className="job-category-quick-list">
+                  {categoryOptions.map((category) => {
+                    const isJobFunction = jobs.some((job) => job.job_function_primary === category);
+                    const isActive = isJobFunction
+                      ? jobFunctionFilter === category
+                      : sectorFilter === category;
+                    return (
+                      <button
+                        key={`quick-category-${category}`}
+                        type="button"
+                        className={`job-category-quick-button${isActive ? " job-category-quick-button-active" : ""}`}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          startFilterTransition(() => {
+                            setJobFunctionFilter(isJobFunction ? category : "");
+                            setSectorFilter(isJobFunction ? "" : category);
+                          });
+                        }}
+                      >
+                        {category}
+                      </button>
+                    );
+                  })}
+                  {(jobFunctionFilter || sectorFilter) && (
+                    <button
+                      type="button"
+                      className="job-category-quick-clear"
+                      onClick={() => startFilterTransition(() => {
+                        setJobFunctionFilter("");
+                        setSectorFilter("");
+                      })}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="job-list">
               {loading
                 ? <div className="job-skeleton-list" role="status" aria-label="Loading job listings">
