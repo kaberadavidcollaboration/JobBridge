@@ -34,6 +34,8 @@ In Vercel **Project Settings → Environment Variables**, configure `DATABASE_UR
 
 After deploying, verify `https://<your-vercel-domain>/api/health` and `https://<your-vercel-domain>/api/jobs?limit=100&offset=0`. The health route checks the database connection. Add the production frontend URL to Supabase Auth's allowed site and redirect URLs. `render.yaml` remains as a separate optional Render service definition; it is not used by the Vercel API function.
 
+Temporary unauthenticated admin mode is controlled by `ALLOW_UNAUTHENTICATED_ADMIN=true` on the API and `VITE_ALLOW_UNAUTHENTICATED_ADMIN=true` in the frontend build. It allows anyone to open Dashboard/admin tools and use admin API actions. Use only for a temporary unpublished/demo phase; remove both variables before public release.
+
 ## Social sign-in providers
 
 The login page opens Google, LinkedIn (OIDC), and Microsoft (Azure) OAuth through Supabase Auth in a popup window. Allow popups for the app's origin. In the Supabase dashboard, enable each provider under **Authentication → Sign In / Providers** and enter its provider-issued client ID and secret there. Do not put OAuth client secrets in either `.env` file.
