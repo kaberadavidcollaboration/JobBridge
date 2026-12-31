@@ -2182,9 +2182,10 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState("");
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem("jobbridge-theme") === "light" ? "light" : "dark";
+      const savedTheme = localStorage.getItem("jobbridge-theme");
+      return savedTheme === "dark" ? "dark" : "light";
     } catch {
-      return "dark";
+      return "light";
     }
   });
 
