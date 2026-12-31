@@ -17,7 +17,7 @@
   "crons": [
     {
       "path": "/api/jobs/cron/collect-reliefweb",
-      "schedule": "0 */6 * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
